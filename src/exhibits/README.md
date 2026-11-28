@@ -99,7 +99,7 @@ createView(ctx: ViewContext, model): { root: Object3D; sync(): void; setCutaway(
 
 * `root`: origin at the **centre of the plinth top**, x across the hall, y up, z along the hall. It must stay inside the plinth's
   assembled size limit (`plinthOf(id).sizeLimit.assembled`) at all times, including while running and in cutaway.
-  Showpiece exploded views are a separate piece of work.
+  The exploded view of a showpiece may reach `plinthOf(id).sizeLimit.exploded` (below).
 * `sync()`: copies model state to meshes and triggers sounds. Called each frame while the exhibit is in view and every 8th frame
   out of view; the model steps every fixed step either way, so state is continuous (R23).
 * `setCutaway(on)`: reveals hidden parts (hide or ghost the casing, show internals). `setCutaway(false)` restores the view exactly (R06).
@@ -113,6 +113,31 @@ createView(ctx: ViewContext, model): { root: Object3D; sync(): void; setCutaway(
   the object's world position and fall quiet with distance. Tie sounds to model events (a tooth passing), not to timers: nothing
   may sound while the exhibit is paused. `ctx.state.playing` and `ctx.state.speed` are live.
 * `ctx.strings.get(key)` reads the exhibit's own strings; listen to `ctx.strings.changes` to redraw in-scene text on a language change.
+
+## Showpieces: exploded view and how it works
+
+The eight showpieces (E08, E15, E19, E28, E32, E35, E36, E40) pass `showpiece` to `defineExhibit`; no other exhibit may.
+It names parts only, so the view needs no extra code: the framework moves and lights the objects the view gave to `ctx.part`.
+
+```ts
+showpiece: {
+  exploded: { casing: [0, 0.7, 0], wheel: [0, 0, 0.5], base: [0, 0, 0] },  // every declared part, metres
+  steps: [["wheel", "spoke"], ["axle", "pointer"], ["casing", "innerGear"]],  // three steps, parts lit in turn
+},
+```
+
+* `exploded` lists **every** declared part (the base is `[0, 0, 0]`) and at least half must move 5 cm or more. An offset is a
+  displacement in the frame of the part's parent object; give a part inside a rotating group an offset along its axis, so the
+  displacement does not turn with it. The view may set its own positions in `sync()`: the framework takes the displacement off
+  before `sync()` and puts it back after. While exploded the view may fill `sizeLimit.exploded` instead of `sizeLimit.assembled`.
+* `steps` are the parts lit in each of the three steps, none empty, no two neighbours the same. Strings `step.1`, `step.2` and
+  `step.3` (both languages) are the captions.
+* `host.playExploded()` (for the tour) separates the parts in 3 s, holds 1.5 s and reassembles in 3 s: 7.5 s, never more than 8 s,
+  so it fits the 12 s showpiece dwell. It returns false for an exhibit that is not a showpiece, and leaves a view already
+  playing alone. It runs on real time (the frame clock), whether the exhibit is paused or not; a frame after a stall counts as
+  at most 0.1 s. `host.playHowItWorks()` starts the steps (6 s each, then it ends), `host.stopHowItWorks()` ends it;
+  `host.step` is 0-3 and `host.highlightedParts` the parts lit now. The panel has an Exploded view button and a How it works
+  button with the step caption. Reset all (R22) stops both and puts every part back.
 
 ## What the framework provides (`ExhibitHost`)
 
@@ -150,6 +175,8 @@ tickets never edit it. It checks, for each exhibit:
 * R16, R17: shadows set, no lights, only shared or textured materials.
 * R02, R11: the panel has Play/Pause, a 0.1-4× slider, Reset, cutaway; every control is a native, labelled, keyboard-reachable element.
 * R14: the placard follows the language.
+* Showpieces: an offset for every part, three steps with texts, the exploded view inside `sizeLimit.exploded`, taking at most 8 s
+  and ending exactly where it began, each step lighting its own parts and no others; other exhibits declare none of it.
 
 `tests/exhibits/fixtures/wheel/` is a test-only exhibit that passes; the tests also build broken variants and assert that
 each rule fails. No placeholder exhibit ships.

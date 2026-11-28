@@ -2,9 +2,13 @@ import { Mesh } from "three";
 import type { Material, MeshStandardMaterial, Object3D, Raycaster } from "three";
 import type { ExhibitHost } from "./host";
 
-export interface PartHit {
+/** A declared part of one exhibit. */
+export interface PartRef {
   readonly host: ExhibitHost;
   readonly partId: string;
+}
+
+export interface PartHit extends PartRef {
   readonly distance: number;
 }
 
@@ -36,30 +40,37 @@ export function pickPart(hosts: readonly ExhibitHost[], raycaster: Raycaster): P
   return partId === null ? null : { host: best.host, partId, distance: best.distance };
 }
 
-/** Lights up one part at a time by swapping its meshes to glowing copies of their materials. */
+/** Lights up parts by swapping their meshes to glowing copies of their materials. */
 export class Highlighter {
   private readonly copies = new Map<Material, Material>();
   private swapped = new Map<Mesh, Material | Material[]>();
-  private current: { host: ExhibitHost; partId: string } | null = null;
+  private current: readonly PartRef[] = [];
+  private key = "";
 
-  get active(): { host: ExhibitHost; partId: string } | null {
-    return this.current;
+  /** The first highlighted part, if any. */
+  get active(): PartRef | null {
+    return this.current[0] ?? null;
   }
 
   set(hit: PartHit | null): void {
-    if (hit === null) {
-      this.clear();
-      return;
-    }
-    if (this.current?.host === hit.host && this.current.partId === hit.partId) return;
+    this.setAll(hit === null ? [] : [hit]);
+  }
+
+  /** Highlights exactly these parts. Nothing changes when they are the ones already lit. */
+  setAll(parts: readonly PartRef[]): void {
+    const key = parts.map((p) => `${p.host.id}:${p.partId}`).join("|");
+    if (key === this.key) return;
     this.clear();
-    this.current = { host: hit.host, partId: hit.partId };
-    for (const object of hit.host.objectsOf(hit.partId)) {
-      object.traverse((o) => {
-        if (!(o instanceof Mesh) || this.swapped.has(o)) return;
-        this.swapped.set(o, o.material);
-        o.material = Array.isArray(o.material) ? o.material.map((m: Material) => this.glow(m)) : this.glow(o.material as Material);
-      });
+    this.key = key;
+    this.current = parts.map((p) => ({ host: p.host, partId: p.partId }));
+    for (const { host, partId } of parts) {
+      for (const object of host.objectsOf(partId)) {
+        object.traverse((o) => {
+          if (!(o instanceof Mesh) || this.swapped.has(o)) return;
+          this.swapped.set(o, o.material);
+          o.material = Array.isArray(o.material) ? o.material.map((m: Material) => this.glow(m)) : this.glow(o.material as Material);
+        });
+      }
     }
   }
 
@@ -67,7 +78,8 @@ export class Highlighter {
   clear(): void {
     for (const [mesh, material] of this.swapped) mesh.material = material;
     this.swapped = new Map();
-    this.current = null;
+    this.current = [];
+    this.key = "";
   }
 
   private glow(material: Material): Material {

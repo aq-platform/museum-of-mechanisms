@@ -2,18 +2,20 @@
 import { Box3, Mesh } from "three";
 import { vi } from "vitest";
 import type { Material, Object3D } from "three";
-import { isExhibitId } from "../../src/catalog";
+import { exhibitDef, isExhibitId } from "../../src/catalog";
 import { createRuntime } from "../../src/core/runtime";
 import type { Runtime } from "../../src/core/runtime";
 import { Rng } from "../../src/core/rng";
 import { LANGS } from "../../src/core/strings";
 import { NullBackend } from "../../src/audio/null-backend";
+import { ExhibitController } from "../../src/exhibits/controller";
 import { ExhibitHost } from "../../src/exhibits/host";
 import { ExhibitPanel } from "../../src/exhibits/panel";
 import { PLACARD_BODY_LINES, placardBodyLines, placardParts } from "../../src/exhibits/stand";
-import { SPEED_MAX, SPEED_MIN, STEP_BUDGET_MICROSECONDS } from "../../src/exhibits/types";
+import { EXPLODED_MAX_SECONDS, HOW_IT_WORKS_STEPS, SPEED_MAX, SPEED_MIN, STEP_BUDGET_MICROSECONDS, STEP_SECONDS } from "../../src/exhibits/types";
 import type { Control, ExhibitCore, ExhibitDefinition } from "../../src/exhibits/types";
 import { plinthOf } from "../../src/layout";
+import type { Plinth } from "../../src/layout";
 
 export interface CheckInput {
   readonly definition: ExhibitDefinition;
@@ -176,6 +178,23 @@ function boxIn(root: Object3D): Box3 {
   return box;
 }
 
+/** The way `root`'s visible meshes leave `limit` (the box above the plinth top), or null when they fit. */
+function sizeProblem(label: string, root: Object3D, limit: Plinth["sizeLimit"]["assembled"]): string | null {
+  const b = boxIn(root);
+  if (b.isEmpty()) return null;
+  const tol = 1e-3;
+  const fits =
+    b.min.x >= -limit.width / 2 - tol &&
+    b.max.x <= limit.width / 2 + tol &&
+    b.min.z >= -limit.depth / 2 - tol &&
+    b.max.z <= limit.depth / 2 + tol &&
+    b.min.y >= -tol &&
+    b.max.y <= limit.height + tol;
+  if (fits) return null;
+  const f = (n: number): string => n.toFixed(2);
+  return `${label}: box x ${f(b.min.x)}..${f(b.max.x)}, y ${f(b.min.y)}..${f(b.max.y)}, z ${f(b.min.z)}..${f(b.max.z)} exceeds the size limit ${limit.width} x ${limit.height} x ${limit.depth}`;
+}
+
 function meshes(root: Object3D): Mesh[] {
   const out: Mesh[] = [];
   root.traverse((o) => {
@@ -206,6 +225,7 @@ function stringProblems(rt: Runtime, def: ExhibitDefinition, core: ExhibitCore):
     ...def.parts.map((p) => `part.${p}`),
     ...def.readouts.map((r) => `readout.${r.key}`),
   ];
+  if (def.showpiece !== undefined) for (let i = 1; i <= HOW_IT_WORKS_STEPS; i++) keys.push(`step.${i}`);
   for (const c of core.controls) {
     keys.push(`control.${c.id}`);
     if (c.kind === "select") for (const o of c.options) keys.push(`option.${c.id}.${o}`);
@@ -267,13 +287,8 @@ function viewProblems(def: ExhibitDefinition, input: CheckInput, tickClock: () =
   // Size limit, assembled, while running and in cutaway.
   const limit = plinth.sizeLimit.assembled;
   const within = (label: string): void => {
-    const b = boxIn(root);
-    if (b.isEmpty()) return;
-    const tol = 1e-3;
-    if (b.min.x < -limit.width / 2 - tol || b.max.x > limit.width / 2 + tol || b.min.z < -limit.depth / 2 - tol || b.max.z > limit.depth / 2 + tol || b.min.y < -tol || b.max.y > limit.height + tol) {
-      const f = (n: number): string => n.toFixed(2);
-      out.push(`${label}: box x ${f(b.min.x)}..${f(b.max.x)}, y ${f(b.min.y)}..${f(b.max.y)}, z ${f(b.min.z)}..${f(b.max.z)} exceeds the size limit ${limit.width} x ${limit.height} x ${limit.depth}`);
-    }
+    const problem = sizeProblem(label, root, limit);
+    if (problem !== null) out.push(problem);
   };
   within("at rest");
   for (let t = 0; t < 10; t++) {
@@ -327,6 +342,7 @@ function viewProblems(def: ExhibitDefinition, input: CheckInput, tickClock: () =
   document.body.appendChild(container);
   const panel = new ExhibitPanel(rt, host, container);
   out.push(...panelProblems(panel.element, def, host));
+  out.push(...showpieceViewProblems(rt, host, def, plinth, panel.element, tickClock));
   container.remove();
 
   // Placard (R01), language (R14), registration (R25).
@@ -400,6 +416,7 @@ export function checkExhibit(input: CheckInput): string[] {
   if (new Set(def.parts).size !== def.parts.length) out.push("part ids repeat");
   for (const p of def.parts) if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(p)) out.push(`part id "${p}" must be letters and digits`);
   if (def.readouts.length === 0) out.push("no readout (R04)");
+  out.push(...showpieceSpecProblems(def));
 
   if (input.modelSource === undefined) out.push("model.ts is missing");
   else out.push(...modelSourceProblems(input.modelSource));
@@ -487,5 +504,121 @@ export function checkExhibit(input: CheckInput): string[] {
   } finally {
     spy.mockRestore();
   }
+  return out;
+}
+
+/** Problems with a showpiece's declaration: an offset for every part, three steps, and none of this for other exhibits. */
+export function showpieceSpecProblems(def: ExhibitDefinition): string[] {
+  const spec = def.showpiece;
+  const required = exhibitDef(def.id)?.showpiece === true;
+  if (spec === undefined) return required ? [`${def.id} is a showpiece and declares no exploded view and how-it-works steps`] : [];
+  if (!required) return [`${def.id} is not a showpiece but declares an exploded view`];
+  const out: string[] = [];
+  let moving = 0;
+  for (const part of def.parts) {
+    const offset = spec.exploded[part];
+    if (offset === undefined) out.push(`the exploded view has no offset for part "${part}"`);
+    else if (offset.length !== 3 || !offset.every((n) => Number.isFinite(n))) out.push(`the exploded offset of "${part}" is not three finite numbers`);
+    else if (Math.hypot(...offset) >= MIN_SEPARATION) moving++;
+  }
+  for (const part of Object.keys(spec.exploded)) if (!def.parts.includes(part)) out.push(`the exploded view names "${part}", which is not a declared part`);
+  if (moving < def.parts.length / 2) out.push(`only ${moving} of ${def.parts.length} parts separate by ${MIN_SEPARATION} m in the exploded view; at least half must`);
+  if (spec.steps.length !== HOW_IT_WORKS_STEPS) out.push(`how it works needs ${HOW_IT_WORKS_STEPS} steps, has ${spec.steps.length}`);
+  spec.steps.forEach((parts, i) => {
+    if (parts.length === 0) out.push(`step ${i + 1} highlights no part`);
+    for (const p of parts) if (!def.parts.includes(p)) out.push(`step ${i + 1} highlights "${p}", which is not a declared part`);
+    const next = spec.steps[i + 1];
+    if (next !== undefined && [...parts].sort().join() === [...next].sort().join()) out.push(`steps ${i + 1} and ${i + 2} highlight the same parts`);
+  });
+  return out;
+}
+
+/** The least a part must travel in the exploded view to count as separated, in metres. */
+const MIN_SEPARATION = 0.05;
+
+/**
+ * A showpiece's exploded view and how-it-works sequence, played through the panel buttons on a simulated frame clock:
+ * the exploded view takes at most 8 s, stays inside the exploded size limit, and puts every part back; each step lights
+ * its parts and only those, in order.
+ */
+function showpieceViewProblems(rt: Runtime, host: ExhibitHost, def: ExhibitDefinition, plinth: Plinth, panel: HTMLElement, tickClock: () => void): string[] {
+  const spec = def.showpiece;
+  if (spec === undefined) return [];
+  // Missing step texts are reported with the other strings; the panel cannot show a caption without them.
+  if (!spec.steps.every((_, i) => rt.strings.has(def.id, `step.${i + 1}`))) return [];
+  const out: string[] = [];
+  const root = host.view.root;
+  const dt = 1 / 60;
+  let frame = 0;
+  const tick = (): void => {
+    frame++;
+    rt.sim.run(dt);
+    rt.frames.emit({ dt, frame });
+    rt.sim.sync(() => true);
+    tickClock();
+  };
+  const objects = def.parts.flatMap((p) => host.objectsOf(p));
+  const places = (): string => JSON.stringify(objects.map((o) => o.position.toArray()));
+  const rest = places();
+
+  // Exploded view.
+  const button = panel.querySelector<HTMLButtonElement>("[data-action=exploded]");
+  const how = panel.querySelector<HTMLButtonElement>("[data-action=how-it-works]");
+  if (button === null || how === null) return ["the panel lacks the exploded view or how-it-works button"];
+  button.click();
+  if (!host.exploding) return ["the exploded view button does not start the exploded view"];
+  let seconds = 0;
+  let peak = 0;
+  let peakPlaces = rest;
+  while (host.exploding && seconds < 2 * EXPLODED_MAX_SECONDS) {
+    tick();
+    seconds += dt;
+    if (host.explodedProgress > peak) {
+      peak = host.explodedProgress;
+      peakPlaces = places();
+    }
+    if (frame % 5 === 0) {
+      const problem = sizeProblem(`exploded at ${seconds.toFixed(1)} s`, root, plinth.sizeLimit.exploded);
+      if (problem !== null) {
+        out.push(problem);
+        break;
+      }
+    }
+  }
+  if (seconds > EXPLODED_MAX_SECONDS + 1e-6) out.push(`the exploded view takes ${seconds.toFixed(1)} s, the limit is ${EXPLODED_MAX_SECONDS} s`);
+  if (peak < 0.999) out.push(`the parts reach only ${peak.toFixed(2)} of the way to fully exploded`);
+  if (peakPlaces === rest) out.push("the exploded view moves no part");
+  if (places() !== rest) out.push("the parts do not return to their assembled places after the exploded view");
+  const assembled = sizeProblem("after the exploded view", root, plinth.sizeLimit.assembled);
+  if (assembled !== null) out.push(assembled);
+
+  // How it works: three steps, each lighting its own parts, in order.
+  const controller = new ExhibitController(rt, [host], document.createElement("canvas"));
+  const original = new Map<Mesh, Material | Material[]>(meshes(root).map((m) => [m, m.material]));
+  const lit = (part: string): boolean =>
+    host.objectsOf(part).some((o) => meshes(o).some((m) => m.material !== original.get(m)));
+  const sequence: number[] = [];
+  const currentStep = (): number => host.step;
+  how.click();
+  if (currentStep() !== 1) return [...out, "the how-it-works button does not start at step 1"];
+  const caption = panel.querySelector("[data-step-caption]");
+  let elapsed = 0;
+  while (currentStep() !== 0 && elapsed < (HOW_IT_WORKS_STEPS + 1) * STEP_SECONDS) {
+    const step = currentStep();
+    if (sequence[sequence.length - 1] !== step) {
+      sequence.push(step);
+      controller.update(frame);
+      const wanted = spec.steps[step - 1] ?? [];
+      for (const part of def.parts) {
+        if (wanted.includes(part) !== lit(part)) out.push(`step ${step} ${wanted.includes(part) ? "does not light" : "lights"} "${part}"`);
+      }
+      if (!(caption?.textContent ?? "").includes(rt.strings.get(def.id, `step.${step}`))) out.push(`the caption does not show the text of step ${step}`);
+    }
+    tick();
+    elapsed += dt;
+  }
+  if (sequence.join() !== "1,2,3") out.push(`how it works went through steps ${sequence.join(", ")}, not 1, 2, 3`);
+  controller.update(frame);
+  for (const part of def.parts) if (lit(part)) out.push(`"${part}" is still lit after the last step`);
   return out;
 }

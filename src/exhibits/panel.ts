@@ -2,6 +2,7 @@ import type { Runtime } from "../core/runtime";
 import { formatNumber } from "../core/units";
 import type { ExhibitHost } from "./host";
 import { SPEED_MAX, SPEED_MIN, SPEED_STEP } from "./types";
+import { HOW_IT_WORKS_STEPS } from "./types";
 import type { Control, ControlUnit, GridControl, PadControl, Point2 } from "./types";
 
 const STYLE_ID = "mm-exhibit-panel-style";
@@ -19,6 +20,8 @@ const STYLE = `
   font: inherit; color: #1d1a14; background: #f4ecd4; border: 1px solid #b59a4a; border-radius: 4px; padding: 3px 8px; }
 .mm-panel button[aria-pressed="true"] { background: #e0b84a; }
 .mm-panel input[type="range"] { flex: 1; min-width: 0; }
+.mm-panel .mm-caption { margin: 6px 0; color: #e0c36a; }
+.mm-panel button:disabled { opacity: 0.6; }
 .mm-panel dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 10px 0 0; }
 .mm-panel dt { color: #cdbf9a; }
 .mm-panel dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -141,6 +144,8 @@ export class ExhibitPanel {
       cutaway.checked = host.cutaway;
     });
 
+    if (host.isShowpiece) this.buildShowpiece();
+
     const controls = el(doc, "div", { class: "mm-controls" });
     for (const control of host.core.controls) controls.append(this.buildControl(control));
     this.element.append(controls);
@@ -156,6 +161,30 @@ export class ExhibitPanel {
     }
     this.element.append(list);
     this.refresh();
+  }
+
+  /** Showpieces: the exploded view, and the how-it-works sequence with the caption of its current step. */
+  private buildShowpiece(): void {
+    const { rt, host, doc } = this;
+    const ui = (key: string): string => rt.strings.ui(key);
+    const exploded = el(doc, "button", { type: "button", "data-action": "exploded" }, ui("panel.exploded"));
+    exploded.addEventListener("click", () => {
+      host.playExploded();
+    });
+    const how = el(doc, "button", { type: "button", "data-action": "how-it-works" });
+    how.addEventListener("click", () => {
+      if (host.step === 0) host.playHowItWorks();
+      else host.stopHowItWorks();
+    });
+    const caption = el(doc, "p", { class: "mm-caption", "data-step-caption": "", "aria-live": "polite" });
+    this.element.append(el(doc, "div", { class: "mm-row" }, exploded, how), caption);
+    this.updaters.push(() => {
+      exploded.disabled = host.exploding;
+      how.textContent = host.step === 0 ? ui("panel.howItWorks") : ui("panel.stopHowItWorks");
+      how.setAttribute("aria-pressed", String(host.step !== 0));
+      caption.textContent =
+        host.step === 0 ? "" : `${ui("panel.step")} ${host.step}/${HOW_IT_WORKS_STEPS}: ${this.text(`step.${host.step}`)}`;
+    });
   }
 
   private buildControl(control: Control): HTMLElement {

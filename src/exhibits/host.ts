@@ -6,12 +6,17 @@ import type { ItemStatus } from "../core/registry";
 import type { Runtime } from "../core/runtime";
 import { plinthOf } from "../layout";
 import type { Plinth } from "../layout";
+import { Showpiece } from "./showpiece";
 import { buildStand } from "./stand";
 import type { Stand } from "./stand";
 import { SPEED_MAX, SPEED_MIN } from "./types";
 import type { ExhibitCore, ExhibitDefinition, ExhibitView, ViewContext } from "./types";
 
-export type HostChange = "playback" | "cutaway";
+/** What the panel redraws on: playback, the cutaway, or a showpiece's exploded view or how-it-works step. */
+export type HostChange = "playback" | "cutaway" | "showpiece";
+
+/** A frame longer than this (a hidden tab) advances the showpiece animations by this much only. */
+const MAX_FRAME_SECONDS = 0.1;
 
 const EPSILON = 1e-9;
 
@@ -61,6 +66,7 @@ export class ExhibitHost {
   private readonly substeps = new Substepper();
   private readonly objectsByPart = new Map<string, Object3D[]>();
   private readonly partByObject = new Map<Object3D, string>();
+  private readonly showpiece: Showpiece | null = null;
 
   constructor(
     private readonly rt: Runtime,
@@ -74,6 +80,12 @@ export class ExhibitHost {
     this.view = this.core.createView(this.viewContext());
     this.checkParts();
     this.applyShadows();
+    if (definition.showpiece !== undefined) {
+      this.showpiece = new Showpiece(definition.showpiece, definition.parts, (id) => this.objectsOf(id));
+      rt.frames.on(({ dt }) => {
+        this.advanceShowpiece(Math.min(dt, MAX_FRAME_SECONDS));
+      });
+    }
 
     this.stand = buildStand(rt, plinth);
     this.view.root.position.y = plinth.plinth.height;
@@ -102,13 +114,13 @@ export class ExhibitHost {
         this.resetAll();
       },
       sync: () => {
-        this.view.sync();
+        this.syncView();
       },
       metrics: () => this.core.model.metrics,
       bounds: this.bounds,
     };
     rt.registry.register(mechanism);
-    this.view.sync();
+    this.syncView();
   }
 
   /** Playing unless paused through the registry; Reset all clears the pause. */
@@ -151,15 +163,82 @@ export class ExhibitHost {
     // Rewind the exhibit's random stream first, so a model that draws from it starts the same way every time.
     this.rt.rng.stream(this.id).reset();
     this.core.model.reset();
-    this.view.sync();
+    this.syncView();
   }
 
-  /** Reset all (R22): the model, and also the playback settings and the cutaway. */
+  /** Whether this exhibit has an exploded view and a how-it-works sequence. */
+  get isShowpiece(): boolean {
+    return this.showpiece !== null;
+  }
+
+  /** The exploded view is separating, holding or reassembling. */
+  get exploding(): boolean {
+    return this.showpiece?.exploding ?? false;
+  }
+
+  /** 0 when assembled, 1 fully exploded. */
+  get explodedProgress(): number {
+    return this.showpiece?.progress ?? 0;
+  }
+
+  /** 0 when the how-it-works sequence is not running, else the current step, 1 to 3. */
+  get step(): number {
+    return this.showpiece?.step ?? 0;
+  }
+
+  /** The parts the current how-it-works step points at. */
+  get highlightedParts(): readonly string[] {
+    return this.showpiece?.highlighted ?? [];
+  }
+
+  /**
+   * Plays the exploded view once: the parts separate and reassemble in `EXPLODED_SECONDS` (at most 8 s). The tour calls
+   * this at a showpiece. Returns false when the exhibit is not a showpiece. A view already playing is left alone.
+   */
+  playExploded(): boolean {
+    if (this.showpiece === null) return false;
+    this.showpiece.playExploded();
+    this.changes.emit("showpiece");
+    return true;
+  }
+
+  /** Starts the three-step how-it-works sequence from step 1. Returns false when the exhibit is not a showpiece. */
+  playHowItWorks(): boolean {
+    if (this.showpiece === null) return false;
+    this.showpiece.playHowItWorks();
+    this.changes.emit("showpiece");
+    return true;
+  }
+
+  stopHowItWorks(): void {
+    if (this.showpiece === null || this.showpiece.step === 0) return;
+    this.showpiece.stopHowItWorks();
+    this.changes.emit("showpiece");
+  }
+
+  /** Reset all (R22): the model, and also the playback settings, the cutaway and any showpiece animation. */
   private resetAll(): void {
     this.speedValue = 1;
+    this.showpiece?.reset();
     this.setCutaway(false);
     this.resetModel();
     this.changes.emit("playback");
+  }
+
+  /** Runs the view's sync with the exploded displacement taken off and put back, so the view sets its own places. */
+  private syncView(): void {
+    this.showpiece?.detach();
+    this.view.sync();
+    this.showpiece?.attach();
+  }
+
+  private advanceShowpiece(dt: number): void {
+    const showpiece = this.showpiece;
+    if (showpiece === null) return;
+    const { exploding, step } = showpiece;
+    showpiece.advance(dt);
+    showpiece.refresh();
+    if (showpiece.exploding !== exploding || showpiece.step !== step) this.changes.emit("showpiece");
   }
 
   private tick(dt: number): void {
