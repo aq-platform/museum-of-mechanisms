@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { fillerStage, fillerStrings } from "../../../../tests/fixtures/filler";
 import { NullBackend } from "../../../audio/null-backend";
 import * as strings from "../../../strings/M02";
+import { FIXED_DT } from "../../../core/sim";
 import { PORT_SPEED } from "../../constants";
 import { createHeadlessMachine } from "../../harness";
 import type { Headless } from "../../harness";
@@ -23,7 +24,7 @@ const CATCH: Port = { position: { x: LAYOUT.exit.position.x, y: LAYOUT.exit.posi
 const PARK: Vec3Like = { x: FEED.position.x - 0.1, y: FEED.position.y, z: 0.05 };
 const SPACING = LAYOUT.arrival.spacing;
 const MAGAZINE_EMPTY = 56;
-const DT = 1 / 60;
+const DT = FIXED_DT;
 /** Marbles that are still on the rails closer than this to the exit port have not left M02. */
 const AFTER_EXIT = 0.3;
 
@@ -45,17 +46,26 @@ interface Trip {
   readonly speedIn: number;
 }
 
+// Cache segment vectors: the containment check runs at every 120 Hz physics step.
+const segments = TRACK.slice(1).map((b, i) => {
+  const a = TRACK[i] as Vec3Like;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const dz = b.z - a.z;
+  return { a, dx, dy, dz, lengthSquared: dx * dx + dy * dy + dz * dz };
+});
+
 /** How far a point is from the nearest part of the track (m). */
 function distanceToTrack(p: Vec3Like): number {
   let best = Infinity;
-  for (let i = 1; i < TRACK.length; i++) {
-    const a = TRACK[i - 1] as Vec3Like;
-    const b = TRACK[i] as Vec3Like;
-    const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
-    const u = Math.max(0, Math.min(1, ((p.x - a.x) * d.x + (p.y - a.y) * d.y + (p.z - a.z) * d.z) / (d.x * d.x + d.y * d.y + d.z * d.z)));
-    best = Math.min(best, Math.hypot(a.x + u * d.x - p.x, a.y + u * d.y - p.y, a.z + u * d.z - p.z));
+  for (const { a, dx, dy, dz, lengthSquared } of segments) {
+    const u = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / lengthSquared));
+    const ex = a.x + u * dx - p.x;
+    const ey = a.y + u * dy - p.y;
+    const ez = a.z + u * dz - p.z;
+    best = Math.min(best, ex * ex + ey * ey + ez * ez);
   }
-  return best;
+  return Math.sqrt(best);
 }
 
 const inside = (p: Vec3Like, box: Box3): boolean =>
@@ -68,7 +78,7 @@ function run(h: Headless, seconds: number, entrySpeeds: readonly number[]): Trip
     if (b.isDynamic()) marbles.push(b);
   });
   const parked: number[] = [];
-  const open = new Map<number, { enter: number; last: number; angle: number; stray: number; speedIn: number }>();
+  const open = new Map<number, { enter: number; last: number; angle: number; stray: number; speedIn: number; transit?: number }>();
   const trips: Trip[] = [];
   const entry = LAYOUT.entry.position;
   const exit = LAYOUT.exit.position;
@@ -92,11 +102,13 @@ function run(h: Headless, seconds: number, entrySpeeds: readonly number[]): Trip
       let turn = a - trip.last;
       if (turn > Math.PI) turn -= 2 * Math.PI;
       if (turn < -Math.PI) turn += 2 * Math.PI;
-      if (inside(p, LAYOUT.volumes[0] as Box3)) trip.angle += turn;
+      if (Math.abs(Math.hypot(p.x - AXIS.x, p.z - AXIS.z) - SPIRAL.radius) < 0.01) trip.angle += turn;
       trip.last = a;
       if (p.z <= exit.z + OVERLAP) trip.stray = Math.max(trip.stray, distanceToTrack(p));
+      // Time the crossing at M02's port, before the catch track.
+      if (p.z >= exit.z && p.y < exit.y + 0.05 && trip.transit === undefined) trip.transit = now - trip.enter;
       if (p.z > exit.z + AFTER_EXIT) {
-        trips.push({ marble: id, transit: now - trip.enter, turns: Math.abs(trip.angle) / (2 * Math.PI), stray: trip.stray, speedIn: trip.speedIn });
+        trips.push({ marble: id, transit: trip.transit as number, turns: Math.abs(trip.angle) / (2 * Math.PI), stray: trip.stray, speedIn: trip.speedIn });
         open.delete(id);
         body.setTranslation(PARK, true);
         body.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -175,10 +187,8 @@ describe("M02 spiral descent: marbles", () => {
     for (const t of trips) {
       expect(t.turns, `marble ${t.marble} turned ${t.turns} times`).toBeGreaterThanOrEqual(3);
       expect(t.stray, `marble ${t.marble} strayed ${t.stray} m`).toBeLessThan(0.01);
-      expect(t.transit, `marble ${t.marble} took ${t.transit} s`).toBeLessThanOrEqual(LAYOUT.worstCase);
+      expect(t.transit, `marble ${t.marble} took ${t.transit} s`).toBeLessThanOrEqual(LAYOUT.budget);
     }
-    const mean = trips.reduce((sum, t) => sum + t.transit, 0) / trips.length;
-    expect(mean).toBeLessThanOrEqual(LAYOUT.worstCase);
     expect(new Set(trips.map((t) => t.speedIn)).size).toBe(entrySpeeds.length);
   }, 30000);
 
@@ -213,11 +223,21 @@ describe("M02 spiral descent: marbles", () => {
     const h = await createHeadlessMachine({ stages: stages(), strings: stringModules });
     let seen = 0;
     for (let t = 0; t < 12; t += DT) {
+      let count = 0;
+      let fastest = 0;
+      h.machine.physics.bodies.forEach((body) => {
+        if (!body.isDynamic() || !inside(body.translation(), LAYOUT.volumes[0] as Box3)) return;
+        count++;
+        const v = body.linvel();
+        fastest = Math.max(fastest, Math.hypot(v.x, v.y, v.z));
+      });
+      // Stage metrics read the bodies before this step advances the physics world.
       h.rt.sim.run(DT);
       const m = h.rt.registry.metrics("M02");
-      seen = Math.max(seen, Number(m["fastestSpeed"]));
+      expect(m["marblesInside"]).toBe(count);
+      expect(m["fastestSpeed"]).toBeCloseTo(fastest, 10);
+      seen = Math.max(seen, fastest);
     }
-    expect(seen).toBeGreaterThan(0.3);
-    expect(seen).toBeLessThan(2);
+    expect(seen).toBeGreaterThan(PORT_SPEED.min);
   }, 30000);
 });

@@ -8,7 +8,8 @@ rail falls 1.4 m, and leaves at 10.1 m. It passes when it has made three full tu
 | `index.ts` | The stage definition: rails, cage, brass mast and boom, the sound. |
 | `geometry.ts` | The numbers: radius, slopes, overlaps, and the finished rail (`TRACK`) and cage (`CAGE`). |
 | `helix.ts` | Pure geometry: the plan (feed, S bend, helix, exit run), the height profile, the banking, the cage line. |
-| `M02.test.ts` | The rig and the tests. |
+| `M02.test.ts` | The rig and the physics/sound tests. |
+| `conformance.test.ts` | M02 ports, bilingual text, sound patch, shadows and textured materials. |
 
 ## The track
 
@@ -45,5 +46,11 @@ parks each marble after it has left M02 and feeds it back 5 s after the previous
 (`arrival.spacing`). It also sets the speed of each marble as it reaches the entry port, cycling through 0.3, 0.55 and 0.8 m/s. It is the only
 thing that moves a marble by hand.
 
-Measured in the rig over 262 s (51 marbles, entry speeds 0.3, 0.55 and 0.8 m/s): transit 7.8 to 8.7 s (mean 8.3 s; the plan budgets 8 s and
-allows 9 s at worst), at least 4 turns of the helix by every marble, never more than 5 mm from the centre line of the rail, none lost or stuck.
+The rig runs for 262 simulated seconds with seed 2, observing every 1/120 s physics step. It requires at least 50 passes, each within the
+layout's 8 s budget measured from entry to exit port, at least three full turns on the helix, less than 10 mm deviation from the rail,
+and no lost/stuck marbles or port-speed violations. The downstream catch is used only for parking and is excluded from transit timing.
+The feed slope is 0.20 m/m, easing from horizontal at the entry. Its two long straight segments reduce contact-joint losses; the helix
+radius remains 0.1 m.
+
+Covered spec IDs: M02, R01, R07, R10, R14, R16, R17, R28, R30. The framework supplies the number plate, placard and pass counter;
+M02 supplies their bilingual text and its synthesized rolling/pass sounds.
