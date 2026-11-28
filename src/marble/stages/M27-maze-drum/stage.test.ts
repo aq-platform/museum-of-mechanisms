@@ -45,8 +45,10 @@ describe("M27 maze drum", () => {
         if (created < 50 && time >= Math.floor(created / layout.arrival.group) * layout.arrival.spacing + (created % layout.arrival.group) * spread) {
           const p = stage.entry.position;
           const body = createMarbleBody(rapier, h.machine.physics, p);
-          // Alternate both ends of the required input speed range.
-          body.setLinvel({ x: 0, y: 0, z: created % 2 ? 0.3 : 0.8 }, true);
+          // Exercise both separating pairs and faster followers catching slower leaders.
+          const leadSpeed = Math.floor(created / layout.arrival.group) % 2 ? 0.3 : 0.8;
+          const followSpeed = leadSpeed === 0.3 ? 0.8 : 0.3;
+          body.setLinvel({ x: 0, y: 0, z: created % 2 ? followSpeed : leadSpeed }, true);
           active.push({ body, entered: time, tracker: new Tracker([{ ...stage, holdZones: [] }], [p]), nextGuide: 0, previous: p });
           created++;
           maxOccupancy = Math.max(maxOccupancy, active.length);
