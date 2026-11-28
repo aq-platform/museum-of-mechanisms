@@ -5,7 +5,7 @@ import { Mesh } from "three";
 import { createHeadlessMachine } from "../../harness";
 import { createMarbleBody } from "../../marble-body";
 import { loadRapier } from "../../rapier";
-import { inBox } from "../../tracker";
+import { inBox, Tracker } from "../../tracker";
 import { stageLayout } from "../../layout";
 import type { MarbleHandle } from "../../types";
 import * as strings from "../../../strings/M03";
@@ -23,8 +23,13 @@ it("M03 sends 50 fixed-seed, five-second arrivals alternately left/right and rej
   const layout = stageLayout("M03");
   expect(layout.arrival).toEqual({ pattern: "single", group: 1, spread: 0, spacing: 5 });
   const routes: number[] = [];
+  let passes = 0;
   for (let i = 0; i < 50; i++) {
+    expect(h.rt.registry.metrics("M03")).toMatchObject({ carried: -1, nextSide: i % 2 === 0 ? -1 : 1 });
     const body = createMarbleBody(rapier, h.machine.physics, stage.entry.position);
+    // Test-injected arrivals are outside MarbleMachine's initial population, so
+    // feed their physical poses through the same tracker used by the circuit.
+    const tracker = new Tracker([{ ...stage, holdZones: [] }], [body.translation()]);
     const speed = [0.3, 0.55, 0.8][i % 3]!;
     body.setLinvel({ x: 0, y: 0, z: speed }, true);
     marbles.push({ id: i, body });
@@ -34,6 +39,7 @@ it("M03 sends 50 fixed-seed, five-second arrivals alternately left/right and rej
       h.rt.sim.stepN(1);
       if (passed) continue;
       const p = body.translation();
+      tracker.update((tick + 1) / 120, [p], [body.linvel()]);
       if (p.z < 0) {
         expect(Math.abs(p.x - stage.exit.position.x)).toBeLessThan(0.02);
         expect(Math.abs(p.y - stage.exit.position.y)).toBeLessThan(0.02);
@@ -50,8 +56,14 @@ it("M03 sends 50 fixed-seed, five-second arrivals alternately left/right and rej
       }
     }
     expect(passed, `marble ${i} did not exit; metrics ${JSON.stringify(h.rt.registry.metrics("M03"))}`).toBe(true);
+    expect(tracker.passCount("M03")).toBe(1);
+    expect(tracker.lostMarbles()).toEqual([]);
+    expect(tracker.stuckEvents()).toEqual([]);
+    expect(tracker.portViolations()).toEqual([]);
+    passes += tracker.passCount("M03");
     routes.push(route!);
   }
+  expect(passes).toBe(50);
   expect(routes).toEqual(Array.from({ length: 50 }, (_, i) => i % 2 === 0 ? -1 : 1));
   expect(h.rt.registry.metrics("M03")).toMatchObject({ left: 25, right: 25 });
   const sounds = backend.events.filter((event) => event.type === "impulse");
