@@ -6,8 +6,8 @@ import { createRuntime } from "../core/runtime";
 import { LOBBY, VISITOR_START, hallToWorld } from "../layout";
 import * as ui from "../strings/ui";
 
-const modules = import.meta.glob("./*.ts", { eager: true });
-const systemModules = Object.fromEntries(Object.entries(modules).filter(([path]) => !path.endsWith(".test.ts")));
+const modules = import.meta.glob(["./building.ts", "./player.ts"], { eager: true });
+const systemModules = modules;
 
 function context(search = ""): AppContext {
   const rt = createRuntime({ search, stringModules: { "../strings/ui.ts": ui }, uiRoot: document.createElement("div") });

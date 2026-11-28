@@ -15,14 +15,10 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `layout.ts` | Plan of the building: halls, plinths, size limits, rotunda, mezzanine, stairs, camera numbers. |
 | `core/` | Simulation, registry, rng, params, mode, units, strings, shortcuts, UI layers, materials, generated textures, lights, text textures, hook, boot. |
 | `audio/` | `AudioEngine`, the WebAudio backend and the recording null backend. |
-<<<<<<< HEAD
 | `building/` | The museum building and the visitor: collision world, waypoint graph, walking body, generated textures, shell and fixtures, day and night. Pure parts run in Node. |
-| `systems/` | One module per system: `building.ts` (scene, lights, day/night button) and `player.ts` (Free roam input). Later tickets add more. |
-=======
 | `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
 | `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
-| `systems/` | One module per system: `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. Later tickets add the rest. |
->>>>>>> refs/remotes/central/main
+| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. Later tickets add the rest. |
 | `strings/` | `ui.ts` and one file per item. |
 | `lib/parts/` | Shared parts: involute gears, rods and pins, springs, chains, the live plot. |
 
@@ -238,7 +234,6 @@ The scene owns `LIGHT_BUDGET.spots` (8) spotlights from the start, of which the 
 lists the ids). The count of lights and of shadow casters never changes while running, so shaders never recompile. **Exhibits
 never create lights.** Exhibit meshes should set `castShadow = true`, and plinths and floors `receiveShadow = true`.
 
-<<<<<<< HEAD
 ## The building and Free roam (`building/`, `systems/building.ts`, `systems/player.ts`)
 
 Covers spec section 3 (building, Free roam, day and night) and R17, R20, R22 for the building.
@@ -295,7 +290,7 @@ the whole mezzanine (tested).
 **Free roam input** (`systems/player.ts`): `W A S D` walk (bound with `shortcuts.bind`), dragging the pointer turns the view,
 and a short press without a drag walks to the floor point under the pointer. The nearest mesh under the pointer must be a
 floor (`userData.walkable`); a click on a wall, an exhibit or glass does nothing. Any WASD key press ends a walk.
-=======
+
 ## Part library (`lib/parts/`)
 
 Shared mechanical parts, so exhibits do not each write their own. Import from `lib/parts` (`index.ts`). Parts take a
@@ -329,7 +324,6 @@ xy plane.
   Axes autoscale unless `x`/`y` are fixed; `xWindow` scrolls a time plot. Title, labels and series names are passed in already
   translated from `rt.strings`. The pure data path (`computeRange`, `niceTicks`, `toPixelX/Y`, `drawPlot(ctx, series, layout)`)
   is testable without a canvas.
->>>>>>> refs/remotes/central/main
 
 ## Tests
 
