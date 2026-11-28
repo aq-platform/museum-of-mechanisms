@@ -1,0 +1,58 @@
+const placardEn =
+  "Three members share one axis: a sun gear in the centre, a ring gear with teeth on its inside, and a carrier holding planet gears that mesh with both. Hold one still and the other two turn at a fixed ratio, so one gearset gives reduction, overdrive or reversal. Robert Willis wrote the rule in 1841: sun minus carrier speed, over ring minus carrier speed, equals minus ring teeth over sun teeth.";
+const placardEs =
+  "Tres miembros comparten un eje: un piñón solar central, una corona con dientes por dentro y un portasatélites con planetas engranados a ambos. Si detienes uno, los otros giran con una relación fija: un conjunto da reducción, multiplicación o inversión. Robert Willis escribió la regla en 1841: velocidad del sol menos la del portasatélites, entre la de la corona menos la del portasatélites, igual a menos los dientes de la corona entre los del sol.";
+
+export const en = {
+  name: "Planetary gearset",
+  placard: placardEn,
+  origin: "Robert Willis, England; epicyclic gearing from the Antikythera mechanism, Greece",
+  era: "About 100 BC to 1841",
+  summary: "Lock the sun, ring or carrier and read the three gear ratios the Willis equation predicts.",
+  "control.locked": "Held member",
+  "control.swap": "Swap input and output",
+  "control.inputSpeed": "Input speed",
+  "option.locked.sun": "Sun gear",
+  "option.locked.ring": "Ring gear",
+  "option.locked.carrier": "Carrier",
+  "readout.sunSpeed": "Sun speed",
+  "readout.ringSpeed": "Ring speed",
+  "readout.carrierSpeed": "Carrier speed",
+  "readout.planetSpin": "Planet spin on its pin",
+  "readout.ratio": "Output over input",
+  "part.sunGear": "Sun gear",
+  "part.planetGears": "Planet gears",
+  "part.ringGear": "Ring gear",
+  "part.carrier": "Planet carrier",
+  "part.brake": "Brake shoe",
+  "part.frame": "Frame and ring rollers",
+  "part.casing": "Glass bezel",
+  "part.pitchCircles": "Pitch circles",
+};
+
+export const es: Record<keyof typeof en, string> = {
+  name: "Engranaje planetario",
+  placard: placardEs,
+  origin: "Robert Willis, Inglaterra; engranajes epicíclicos del mecanismo de Anticitera, Grecia",
+  era: "De hacia 100 a. C. a 1841",
+  summary: "Bloquea el sol, la corona o el portasatélites y lee las tres relaciones que predice la ecuación de Willis.",
+  "control.locked": "Miembro retenido",
+  "control.swap": "Intercambiar entrada y salida",
+  "control.inputSpeed": "Velocidad de entrada",
+  "option.locked.sun": "Piñón solar",
+  "option.locked.ring": "Corona",
+  "option.locked.carrier": "Portasatélites",
+  "readout.sunSpeed": "Velocidad del sol",
+  "readout.ringSpeed": "Velocidad de la corona",
+  "readout.carrierSpeed": "Velocidad del portasatélites",
+  "readout.planetSpin": "Giro del planeta sobre su eje",
+  "readout.ratio": "Salida entre entrada",
+  "part.sunGear": "Piñón solar",
+  "part.planetGears": "Engranajes planetarios",
+  "part.ringGear": "Corona",
+  "part.carrier": "Portasatélites",
+  "part.brake": "Zapata de freno",
+  "part.frame": "Bastidor y rodillos de la corona",
+  "part.casing": "Aro de vidrio",
+  "part.pitchCircles": "Circunferencias primitivas",
+};
