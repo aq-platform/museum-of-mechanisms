@@ -1,0 +1,58 @@
+const placardEn =
+  "Before clocks could see the hands, a count wheel told the bell how many times to strike. A notched plate has gaps one step, two steps, three steps apart, up to twelve. Each hour a lever lifts out of a notch and the train runs; each blow steps the plate until the lever drops into the next notch. Turn the hands forward and watch the count follow the hour.";
+const placardEs =
+  "Antes de que los relojes pudieran leer sus propias agujas, una rueda de cuenta decía a la campana cuántas veces sonar. Un disco con muescas separadas uno, dos, tres pasos, hasta doce. Cada hora una palanca sale de una muesca y el tren se pone en marcha; cada golpe hace avanzar el disco hasta que la palanca cae en la siguiente muesca. Adelanta las agujas y mira cómo la cuenta sigue a la hora.";
+
+export const en = {
+  name: "Count-wheel striking clock",
+  placard: placardEn,
+  origin: "Italian and German clockmakers; lantern clocks in England",
+  era: "About 1300 to 1700",
+  summary: "Run the hands through the hours and count the bell strokes the count wheel allows.",
+  "control.clockRate": "Hand speed",
+  "control.advanceHour": "Advance to the next hour",
+  "readout.hour": "Hour on the dial",
+  "readout.currentBlows": "Blows in this strike",
+  "readout.lastStrikeBlows": "Blows in the last strike",
+  "readout.blowsDue": "Blows due next hour",
+  "readout.countWheelPosition": "Count wheel step",
+  "readout.handRatio": "Minute to hour hand",
+  "part.frame": "Frame and posts",
+  "part.dial": "Dial",
+  "part.hands": "Minute and hour hands",
+  "part.motionWork": "Motion work gears",
+  "part.countWheel": "Count wheel",
+  "part.lockingLever": "Locking lever",
+  "part.pinWheel": "Pin wheel",
+  "part.fly": "Fly governor",
+  "part.hammer": "Hammer",
+  "part.bell": "Bell",
+  "part.glassCover": "Glass cover",
+};
+
+export const es: Record<keyof typeof en, string> = {
+  name: "Reloj de campana con rueda de cuenta",
+  placard: placardEs,
+  origin: "Relojeros de Italia y Alemania; relojes de linterna en Inglaterra",
+  era: "Hacia 1300 a 1700",
+  summary: "Pasa las agujas por las horas y cuenta los golpes de campana que permite la rueda de cuenta.",
+  "control.clockRate": "Velocidad de las agujas",
+  "control.advanceHour": "Avanzar a la hora siguiente",
+  "readout.hour": "Hora en la esfera",
+  "readout.currentBlows": "Golpes de esta campanada",
+  "readout.lastStrikeBlows": "Golpes de la última campanada",
+  "readout.blowsDue": "Golpes de la próxima hora",
+  "readout.countWheelPosition": "Paso de la rueda de cuenta",
+  "readout.handRatio": "Minutero a horario",
+  "part.frame": "Bastidor y columnas",
+  "part.dial": "Esfera",
+  "part.hands": "Minutero y horario",
+  "part.motionWork": "Engranajes de la minutería",
+  "part.countWheel": "Rueda de cuenta",
+  "part.lockingLever": "Palanca de bloqueo",
+  "part.pinWheel": "Rueda de clavijas",
+  "part.fly": "Regulador de aspas",
+  "part.hammer": "Martillo",
+  "part.bell": "Campana",
+  "part.glassCover": "Cubierta de cristal",
+};
