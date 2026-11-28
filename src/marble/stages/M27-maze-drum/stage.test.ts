@@ -18,7 +18,7 @@ import { path, stage } from "./index";
 const modules = { "M27.ts": strings, "ui.ts": ui };
 
 describe("M27 maze drum", () => {
-  it.each([0.1, 1])("carries 50 paired arrivals %s s apart through the baffles within budget", async (spread) => {
+  it.each([0.1, stageLayout("M27").arrival.spread])("carries 50 paired arrivals %s s apart through the baffles within budget", async (spread) => {
     const wallStart = performance.now();
     const layout = stageLayout("M27");
     const h = await createHeadlessMachine({ stages: [stage], strings: modules, search: "?seed=27" });
@@ -26,30 +26,50 @@ describe("M27 maze drum", () => {
     // The receiving rail is test apparatus. Test marbles are born at the entry,
     // and removed only after an actual forward crossing of the exit plane.
     addRail(rapier, h.machine.physics, [stage.exit.position, { ...stage.exit.position, z: 0.3 }]);
-    const active: { body: ReturnType<typeof createMarbleBody>; tracker: Tracker; entered: number }[] = [];
+    // Cross sections through both bends and the final descent distinguish a
+    // journey through the baffled rail from a shortcut straight to the outlet.
+    const guides = [path[10]!, path[20]!, path[30]!];
+    const active: {
+      body: ReturnType<typeof createMarbleBody>;
+      tracker: Tracker;
+      entered: number;
+      nextGuide: number;
+      previous: { x: number; y: number; z: number };
+    }[] = [];
     let created = 0;
     let passed = 0;
     let maxOccupancy = 0;
     try {
       for (let step = 0; step < 120 * 105; step++) {
         const time = step / 120;
-        if (created < 50 && time >= Math.floor(created / layout.arrival.group) * layout.arrival.spacing + (created % 2) * spread) {
+        if (created < 50 && time >= Math.floor(created / layout.arrival.group) * layout.arrival.spacing + (created % layout.arrival.group) * spread) {
           const p = stage.entry.position;
           const body = createMarbleBody(rapier, h.machine.physics, p);
           // Alternate both ends of the required input speed range.
           body.setLinvel({ x: 0, y: 0, z: created % 2 ? 0.3 : 0.8 }, true);
-          active.push({ body, entered: time, tracker: new Tracker([{ ...stage, holdZones: [] }], [p]) });
+          active.push({ body, entered: time, tracker: new Tracker([{ ...stage, holdZones: [] }], [p]), nextGuide: 0, previous: p });
           created++;
           maxOccupancy = Math.max(maxOccupancy, active.length);
         }
         h.rt.sim.stepN(1);
         for (let i = active.length - 1; i >= 0; i--) {
           const m = active[i]!;
-          m.tracker.update(time - m.entered + 1 / 120, [m.body.translation()], [m.body.linvel()]);
+          const position = m.body.translation();
+          const guide = guides[m.nextGuide];
+          if (guide && m.previous.z < guide.z && position.z >= guide.z) {
+            const fraction = (guide.z - m.previous.z) / (position.z - m.previous.z);
+            const x = m.previous.x + fraction * (position.x - m.previous.x);
+            const y = m.previous.y + fraction * (position.y - m.previous.y);
+            expect(Math.hypot(x - guide.x, y - guide.y)).toBeLessThan(0.025);
+            m.nextGuide++;
+          }
+          m.previous = position;
+          m.tracker.update(time - m.entered + 1 / 120, [position], [m.body.linvel()]);
           expect(m.tracker.lostCount()).toBe(0);
           expect(m.tracker.stuckEvents()).toEqual([]);
           expect(time - m.entered).toBeLessThanOrEqual(layout.budget);
           if (m.tracker.passCount("M27") > 0) {
+            expect(m.nextGuide).toBe(guides.length);
             expect(m.tracker.portViolations()).toEqual([]);
             passed++;
             h.machine.physics.removeRigidBody(m.body);
