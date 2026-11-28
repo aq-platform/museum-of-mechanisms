@@ -127,10 +127,15 @@ export interface Staircase {
 }
 
 const STAIR_RUN = 8.2;
+/**
+ * Distance of each staircase's centreline from the origin. The stairs sit toward the wall side of the
+ * balcony, so a visitor on the mezzanine can still walk past them between the railing and the stairwell.
+ */
+const STAIR_CENTRE_RADIUS = 16.4;
 
 function staircase(id: string, angleDeg: number): Staircase {
   const a = deg(angleDeg);
-  const mid = (MEZZANINE.railingRadius + MEZZANINE.outerRadius) / 2;
+  const mid = STAIR_CENTRE_RADIUS;
   const tx = -Math.sin(a);
   const tz = Math.cos(a);
   const cx = mid * Math.cos(a);

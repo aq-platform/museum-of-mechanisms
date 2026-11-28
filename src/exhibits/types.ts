@@ -131,6 +131,25 @@ export interface Readout {
   readonly unit: ControlUnit;
 }
 
+/** A displacement in metres: x across the hall, y up, z along it. */
+export type Vec3 = readonly [number, number, number];
+
+/**
+ * What a showpiece (E08, E15, E19, E28, E32, E35, E36, E40) adds: an exploded view and a three-step "how it works"
+ * sequence. Both name parts only, so the view needs no extra code: the framework moves and highlights the objects the
+ * view named with `ctx.part`.
+ */
+export interface ShowpieceSpec {
+  /**
+   * Where each declared part goes in the fully exploded view, as a displacement from its assembled place in the frame
+   * of its parent object. List every part; a part that stays put (the base) has `[0, 0, 0]`. A part inside a rotating
+   * group should move along that group's axis, so the displacement does not turn with it.
+   */
+  readonly exploded: Readonly<Record<string, Vec3>>;
+  /** The parts highlighted in each of the three steps; the caption is the string `step.1`, `step.2` or `step.3`. */
+  readonly steps: readonly [readonly string[], readonly string[], readonly string[]];
+}
+
 /** What the framework gives a view. */
 export interface ViewContext {
   /** The four shared materials. Every mesh takes one of them (R17). */
@@ -179,6 +198,8 @@ export interface ExhibitDefinition {
   readonly parts: readonly string[];
   /** At least one measured quantity (R04). */
   readonly readouts: readonly Readout[];
+  /** Showpieces only: the exploded view and the how-it-works steps. */
+  readonly showpiece?: ShowpieceSpec;
   /** Builds a fresh model for the stream `rng` with its controls and view factory. */
   create(rng: RngStream): ExhibitCore;
 }
@@ -188,6 +209,8 @@ export interface ExhibitSpec<M extends ExhibitModel> {
   readonly id: string;
   readonly parts: readonly string[];
   readonly readouts: readonly Readout[];
+  /** Showpieces (E08, E15, E19, E28, E32, E35, E36, E40) declare their exploded view and steps here. */
+  readonly showpiece?: ShowpieceSpec;
   /** The model of src/exhibits/<dir>/model.ts. Draw from `rng`, never from Math.random. */
   createModel(rng: RngStream): M;
   /** At least one control specific to the mechanism (R03). Framework controls are not listed here. */
@@ -202,3 +225,15 @@ export const SPEED_STEP = 0.1;
 
 /** The most the model step may cost on average, in microseconds. */
 export const STEP_BUDGET_MICROSECONDS = 20;
+
+/** The exploded view separates for 3 s, holds for 1.5 s and reassembles for 3 s: 7.5 s, inside the 8 s limit. */
+export const EXPLODE_OUT_SECONDS = 3;
+export const EXPLODE_HOLD_SECONDS = 1.5;
+export const EXPLODE_BACK_SECONDS = 3;
+export const EXPLODED_SECONDS = EXPLODE_OUT_SECONDS + EXPLODE_HOLD_SECONDS + EXPLODE_BACK_SECONDS;
+/** The longest the exploded view may take, so it fits the 12 s showpiece dwell of the tour. */
+export const EXPLODED_MAX_SECONDS = 8;
+
+/** The how-it-works sequence has this many steps, each shown for this long. */
+export const HOW_IT_WORKS_STEPS = 3;
+export const STEP_SECONDS = 6;

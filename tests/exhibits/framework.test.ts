@@ -13,6 +13,9 @@ import { installFakeCanvas } from "./check";
 import { wheel } from "./fixtures/wheel";
 import * as wheelStrings from "./fixtures/wheel/strings";
 import type { WheelModel } from "./fixtures/wheel/model";
+import * as showpieceStrings from "./fixtures/wheel/showpiece";
+import { wheelShowpiece } from "./fixtures/wheel/showpiece";
+import { EXPLODED_MAX_SECONDS, EXPLODED_SECONDS, HOW_IT_WORKS_STEPS, STEP_SECONDS } from "../../src/exhibits/types";
 
 const ui = import.meta.glob("../../src/strings/ui.ts", { eager: true });
 const stringModules = { ...ui, "../../src/strings/E01.ts": wheelStrings };
@@ -337,5 +340,130 @@ describe("the exhibit panel (R02-R04, R11)", () => {
     const nodes = panel.element.querySelectorAll("button, input, select, canvas");
     expect(nodes.length).toBeGreaterThan(15);
     for (const n of nodes) expect(Number(n.getAttribute("tabindex") ?? 0)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("a showpiece's exploded view and how it works", () => {
+  const modules = { ...ui, "../../src/strings/E36.ts": showpieceStrings };
+  const DT = 1 / 60;
+
+  function showpiece(): { rt: Runtime; host: ExhibitHost } {
+    const rt = createRuntime({ search: "", stringModules: modules, uiRoot: document.createElement("div") });
+    return { rt, host: new ExhibitHost(rt, wheelShowpiece) };
+  }
+  const frames = (rt: Runtime, seconds: number, from = 0): void => {
+    for (let i = 0; i < Math.round(seconds / DT); i++) rt.frames.emit({ dt: DT, frame: from + i });
+  };
+  const places = (host: ExhibitHost): number[][] => host.definition.parts.flatMap((p) => host.objectsOf(p).map((o) => o.position.toArray()));
+
+  it("fits the 12 s showpiece dwell", () => {
+    expect(EXPLODED_SECONDS).toBeLessThanOrEqual(EXPLODED_MAX_SECONDS);
+    expect(EXPLODED_MAX_SECONDS).toBeLessThan(12);
+    expect(HOW_IT_WORKS_STEPS * STEP_SECONDS).toBeLessThanOrEqual(24);
+  });
+
+  it("is only offered by showpieces", () => {
+    const { host } = make();
+    expect(host.isShowpiece).toBe(false);
+    expect(host.playExploded()).toBe(false);
+    expect(host.playHowItWorks()).toBe(false);
+    expect(showpiece().host.isShowpiece).toBe(true);
+  });
+
+  it("separates, holds and reassembles once, then rests exactly where it began", () => {
+    const { rt, host } = showpiece();
+    const rest = places(host);
+    expect(host.playExploded()).toBe(true);
+    expect(host.exploding).toBe(true);
+    frames(rt, EXPLODED_SECONDS / 2);
+    expect(host.explodedProgress).toBe(1);
+    const casing = host.objectsOf("casing")[0];
+    expect(casing?.position.y).toBeCloseTo(0.7, 6);
+    expect(host.objectsOf("wheel")[0]?.position.z).toBeCloseTo(0.5, 6);
+    frames(rt, EXPLODED_SECONDS / 2 + 0.1);
+    expect(host.exploding).toBe(false);
+    expect(host.explodedProgress).toBe(0);
+    expect(places(host)).toEqual(rest);
+    frames(rt, 1);
+    expect(places(host)).toEqual(rest);
+  });
+
+  it("lets the view place its parts itself while they are apart", () => {
+    const { rt, host } = showpiece();
+    host.playExploded();
+    frames(rt, EXPLODED_SECONDS / 2);
+    const wheelPart = host.objectsOf("wheel")[0];
+    for (let i = 0; i < 5; i++) {
+      rt.sim.run(0.1);
+      rt.sim.sync(() => true);
+      expect(wheelPart?.position.z).toBeCloseTo(0.5, 6);
+    }
+  });
+
+  it("a frame after a long stall does not skip the animation", () => {
+    const { rt, host } = showpiece();
+    host.playExploded();
+    rt.frames.emit({ dt: 30, frame: 0 });
+    expect(host.exploding).toBe(true);
+  });
+
+  it("Reset all puts the parts back and stops both sequences (R22)", () => {
+    const { rt, host } = showpiece();
+    const rest = places(host);
+    host.playExploded();
+    host.playHowItWorks();
+    frames(rt, 2);
+    expect(places(host)).not.toEqual(rest);
+    rt.resetAll();
+    expect(host.exploding).toBe(false);
+    expect(host.step).toBe(0);
+    expect(places(host)).toEqual(rest);
+  });
+
+  it("steps through three highlighted sets in turn and lights them on the screen", () => {
+    const { rt, host } = showpiece();
+    const controller = new ExhibitController(rt, [host], document.createElement("canvas"));
+    const material = (id: string): unknown => (host.objectsOf(id)[0] as Mesh).material;
+    const plain = material("axle");
+    host.playHowItWorks();
+    const seen: string[] = [];
+    for (let i = 0; i < 4 * STEP_SECONDS / DT; i++) {
+      rt.frames.emit({ dt: DT, frame: i });
+      controller.update(i);
+      const label = `${host.step}:${host.highlightedParts.join("+")}`;
+      if (seen[seen.length - 1] !== label) seen.push(label);
+      if (host.step === 2) expect(material("axle")).not.toBe(plain);
+      if (host.step === 1) expect(material("axle")).toBe(plain);
+    }
+    expect(seen).toEqual(["1:wheel+spoke", "2:axle+pointer", "3:casing+innerGear", "0:"]);
+    expect(material("axle")).toBe(plain);
+  });
+
+  it("the panel offers both, names the step, and follows the language", () => {
+    const { rt, host } = showpiece();
+    const panel = new ExhibitPanel(rt, host, document.createElement("div")).element;
+    const q = (selector: string): HTMLElement => panel.querySelector(selector) as HTMLElement;
+    q("[data-action=how-it-works]").click();
+    expect(q("[data-step-caption]").textContent).toBe("Step 1/3: The wheel and its spoke turn together.");
+    expect(q("[data-action=how-it-works]").textContent).toBe("Stop");
+    rt.strings.setLang("es");
+    expect(q("[data-step-caption]").textContent).toBe("Paso 1/3: La rueda y su radio giran juntos.");
+    q("[data-action=how-it-works]").click();
+    expect(q("[data-step-caption]").textContent).toBe("");
+    q("[data-action=exploded]").click();
+    expect((q("[data-action=exploded]") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a plain exhibit's panel has neither button", () => {
+    const { rt, host } = make();
+    const panel = new ExhibitPanel(rt, host, document.createElement("div")).element;
+    expect(panel.querySelector("[data-action=exploded]")).toBeNull();
+    expect(panel.querySelector("[data-action=how-it-works]")).toBeNull();
+  });
+
+  it("rejects a spec that names an undeclared part", () => {
+    const rt = createRuntime({ search: "", stringModules: modules, uiRoot: document.createElement("div") });
+    const bad = { ...wheelShowpiece, showpiece: { exploded: { ghost: [0, 1, 0] as const }, steps: [["wheel"], ["axle"], ["casing"]] as const } };
+    expect(() => new ExhibitHost(rt, bad)).toThrow(/ghost/);
   });
 });

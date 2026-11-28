@@ -8,6 +8,7 @@ export function defineExhibit<M extends ExhibitModel>(spec: ExhibitSpec<M>): Exh
     id: spec.id,
     parts: spec.parts,
     readouts: spec.readouts,
+    ...(spec.showpiece === undefined ? {} : { showpiece: spec.showpiece }),
     create(rng) {
       const model = spec.createModel(rng);
       return {

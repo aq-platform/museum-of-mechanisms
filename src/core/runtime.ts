@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Scene } from "three";
+import { Visitor } from "../building/visitor";
 import { NullBackend } from "../audio/null-backend";
 import { AudioEngine } from "../audio/engine";
 import type { AudioBackend } from "../audio/types";
@@ -47,6 +48,8 @@ export interface Runtime {
   readonly tour: TourState;
   readonly marble: MarbleState;
   readonly loading: Loading;
+  /** The walking body: Free roam position, collisions, `walkTo`. Its pose is the camera only in Free roam. */
+  readonly visitor: Visitor;
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
   /** Emitted once per rendered frame, after the simulation has stepped and before drawing. */
@@ -87,6 +90,10 @@ export function createRuntime(options: RuntimeOptions): Runtime {
   };
   placeCamera();
   sim.resets.on(placeCamera);
+  const visitor = new Visitor();
+  sim.resets.on(() => {
+    visitor.reset();
+  });
 
   const anchors = PLINTHS.map((p) => ({ id: p.id, position: { x: p.x, y: p.plinth.height, z: p.z } }));
 
@@ -112,6 +119,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
     tour: new TourState(),
     marble: new MarbleState(),
     loading: new Loading(),
+    visitor,
     scene,
     camera,
     frames: new Emitter<FrameInfo>(),

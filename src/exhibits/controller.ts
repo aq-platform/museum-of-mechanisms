@@ -4,7 +4,7 @@ import type { UiLayer } from "../core/ui-layers";
 import { distanceToRect, footprint } from "../layout";
 import type { ExhibitHost } from "./host";
 import { Highlighter, pickPart } from "./hover";
-import type { PartHit } from "./hover";
+import type { PartHit, PartRef } from "./hover";
 import { ExhibitPanel } from "./panel";
 
 /** In free roam an exhibit's panel appears when the visitor is within this distance of its plinth, in metres. */
@@ -140,6 +140,17 @@ export class ExhibitController {
     style.top = `${Math.round(Math.min(Math.max(8, y), Math.max(8, height - 240)))}px`;
   }
 
+  /** The hovered part, then the parts a showpiece's how-it-works step is pointing at. */
+  private lit(hit: PartHit | null): PartRef[] {
+    const parts: PartRef[] = hit === null ? [] : [hit];
+    for (const host of this.hosts) {
+      for (const partId of host.highlightedParts) {
+        if (!parts.some((p) => p.host === host && p.partId === partId)) parts.push({ host, partId });
+      }
+    }
+    return parts;
+  }
+
   private updateHover(mode: "free" | "tour" | "inspect"): void {
     const { rt, raycaster } = this;
     let hit: PartHit | null = null;
@@ -153,7 +164,7 @@ export class ExhibitController {
       hit = pickPart([this.focusedHost], raycaster);
     }
     this.hit = hit;
-    this.highlighter.set(hit);
+    this.highlighter.setAll(this.lit(hit));
     if (hit === null) {
       this.tooltip.style.display = "none";
       return;

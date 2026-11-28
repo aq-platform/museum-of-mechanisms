@@ -7,6 +7,8 @@ import type { CheckInput } from "./check";
 import { checkExhibit, installFakeCanvas, modelSourceProblems } from "./check";
 import { wheel } from "./fixtures/wheel";
 import * as wheelStrings from "./fixtures/wheel/strings";
+import { SHOWPIECE, wheelShowpiece } from "./fixtures/wheel/showpiece";
+import * as showpieceStrings from "./fixtures/wheel/showpiece";
 import wheelModelSource from "./fixtures/wheel/model.ts?raw";
 
 const realStrings = import.meta.glob("../../src/strings/*.ts", { eager: true });
@@ -191,6 +193,45 @@ describe("the conformance check rejects", () => {
   for (const [name, change, expected] of violations) {
     it(name, () => {
       const problems = checkExhibit({ ...good, ...change });
+      expect(problems.some((p) => p.includes(expected)), `${expected} in ${JSON.stringify(problems)}`).toBe(true);
+    });
+  }
+});
+
+describe("the conformance check for showpieces (E08, E15, E19, E28, E32, E35, E36, E40)", () => {
+  const strings = { "../../src/strings/ui.ts": realStrings["../../src/strings/ui.ts"], "../../src/strings/E36.ts": showpieceStrings };
+  const showpiece = { definition: wheelShowpiece, stringModules: strings, modelSource: wheelModelSource };
+  const withSpec = (change: Partial<typeof SHOWPIECE>): ExhibitDefinition => ({ ...wheelShowpiece, showpiece: { ...SHOWPIECE, ...change } });
+  const withoutString = (key: string): Record<string, unknown> => {
+    const en = { ...showpieceStrings.en } as Record<string, string>;
+    delete en[key];
+    return { ...strings, "../../src/strings/E36.ts": { en, es: showpieceStrings.es } };
+  };
+
+  it("passes the fixture showpiece", () => {
+    expect(checkExhibit(showpiece)).toEqual([]);
+  });
+
+  const violations: [string, Partial<CheckInput>, string][] = [
+    ["a showpiece without an exploded view", { definition: { ...wheelShowpiece, showpiece: undefined } }, "is a showpiece and declares no exploded view"],
+    ["a plain exhibit with an exploded view", { definition: { ...wheel, showpiece: SHOWPIECE } }, "is not a showpiece but declares"],
+    ["a part with no offset", { definition: withSpec({ exploded: { ...SHOWPIECE.exploded, axle: undefined as never } }) }, 'no offset for part "axle"'],
+    ["an offset for an unknown part", { definition: withSpec({ exploded: { ...SHOWPIECE.exploded, ghost: [0, 1, 0] } }) }, '"ghost", which is not a declared part'],
+    [
+      "parts that barely move",
+      { definition: withSpec({ exploded: { wheel: [0, 0, 0.5], spoke: [0, 0, 0], axle: [0, 0, 0], pointer: [0, 0, 0], casing: [0, 0, 0], innerGear: [0, 0, 0] } }) },
+      "only 1 of 6 parts separate",
+    ],
+    ["an exploded view larger than its box", { definition: withSpec({ exploded: { ...SHOWPIECE.exploded, casing: [0, 3, 0] } }) }, "exploded at"],
+    ["only two steps", { definition: withSpec({ steps: [["wheel"], ["axle"]] as never }) }, "needs 3 steps, has 2"],
+    ["a step that highlights nothing", { definition: withSpec({ steps: [["wheel"], [], ["casing"]] }) }, "step 2 highlights no part"],
+    ["a step that names an unknown part", { definition: withSpec({ steps: [["wheel"], ["ghost"], ["casing"]] }) }, 'step 2 highlights "ghost"'],
+    ["two steps that light the same parts", { definition: withSpec({ steps: [["wheel"], ["wheel"], ["casing"]] }) }, "steps 1 and 2 highlight the same parts"],
+    ["a missing step text", { stringModules: withoutString("step.2") }, "string step.2 is missing in en"],
+  ];
+  for (const [name, change, expected] of violations) {
+    it(`rejects ${name}`, () => {
+      const problems = checkExhibit({ ...showpiece, ...change });
       expect(problems.some((p) => p.includes(expected)), `${expected} in ${JSON.stringify(problems)}`).toBe(true);
     });
   }

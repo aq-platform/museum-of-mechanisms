@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   merge_group:
+# A newer push to main or to a pull request supersedes the older run of that ref; merge groups each have their own ref.
+concurrency:
+  group: ci-${{ github.event_name == 'merge_group' && github.run_id || github.ref }}
+  cancel-in-progress: true
 jobs:
   build-and-test:
     name: build and test
@@ -30,8 +34,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npx playwright test
+      # Pull requests and the merge queue check that the built app boots clean in Chromium (about a minute);
+      # main runs every exhibit and stage in all three browsers for the spec's screenshot evidence.
+      - if: github.event_name != 'push'
+        run: npx playwright install --with-deps chromium && npx playwright test --project=chromium --grep "loads clean|hook shape"
+      - if: github.event_name == 'push'
+        run: npx playwright install --with-deps chromium firefox webkit && npx playwright test
       - uses: actions/upload-artifact@v4
         if: always()
         with:

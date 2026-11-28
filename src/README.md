@@ -15,10 +15,16 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `layout.ts` | Plan of the building: halls, plinths, size limits, rotunda, mezzanine, stairs, camera numbers. |
 | `core/` | Simulation, registry, rng, params, mode, units, strings, shortcuts, UI layers, materials, generated textures, lights, text textures, hook, boot. |
 | `audio/` | `AudioEngine`, the WebAudio backend and the recording null backend. |
+| `building/` | The museum building and the visitor: collision world, waypoint graph, walking body, generated textures, shell and fixtures, day and night. Pure parts run in Node. |
 | `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
 | `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
+<<<<<<< HEAD
 | `systems/` | One module per system: `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. `display.ts` adds the quality selector, fps counter and screenshot. Later tickets add the rest. |
+=======
+| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. Later tickets add the rest. |
+>>>>>>> refs/remotes/central/main
 | `strings/` | `ui.ts` and one file per item. |
+| `lib/parts/` | Shared parts: involute gears, rods and pins, springs, chains, the live plot. |
 
 ## Boot and systems (`core/boot.ts`)
 
@@ -48,8 +54,13 @@ After the last `init`, `view.start()` draws the first frame, the loading screen 
 | Field | Purpose |
 | --- | --- |
 | `params` | Parsed URL parameters. |
+<<<<<<< HEAD
 | `quality` | `QualityControl`: `level`, `settings` (`shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`), `set(level)`, `changes`. Starts at `?quality=`; low has no shadows (R15). See Quality below. |
 | `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `tour`, `marble`, `loading` | Described below. |
+=======
+| `quality` | `QUALITY_SETTINGS[params.quality]`: `shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`. Low has no shadows (R15). |
+| `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `tour`, `marble`, `loading`, `visitor` | Described below. |
+>>>>>>> refs/remotes/central/main
 | `scene`, `camera` | The shared `THREE.Scene` and the 60° vertical FOV `PerspectiveCamera`, placed at `VISITOR_START`. |
 | `frames` | `Emitter<{dt, frame}>`, emitted once per rendered frame after the simulation steps and before drawing. Camera control and per-frame UI hook in here. |
 | `resetAll()` | R22. Same as `sim.resetAll()`. |
@@ -232,6 +243,97 @@ The scene owns `LIGHT_BUDGET.spots` (8) spotlights from the start, of which the 
 (none at low quality). Each frame `rt.lights.update(camera.position)` moves them to the nearest plinths (`rt.lights.assigned`
 lists the ids). The count of lights and of shadow casters never changes while running, so shaders never recompile. **Exhibits
 never create lights.** Exhibit meshes should set `castShadow = true`, and plinths and floors `receiveShadow = true`.
+
+## The building and Free roam (`building/`, `systems/building.ts`, `systems/player.ts`)
+
+Covers spec section 3 (building, Free roam, day and night) and R17, R20, R22 for the building.
+
+**Scene.** `systems/building.ts` (order -20) builds into `rt.scene`: a floor for the rotunda (`compass-star`), the lobby
+(`stone-slabs`) and each hall (`herringbone-parquet`, `diamond-plate`, `blueprint-grid`, `brick-basketweave`,
+`ivory-checker`), all drawn at run time (`building/patterns.ts`); walls with a wall style per space; the rotunda with six
+doorways, a 5 m mezzanine slab with two stairwells, railings, two staircases and a glass dome with steel ribs; a roof with
+skylights over each hall; a title sign hanging in each doorway (re-drawn when the language changes); wall lamps; and tall
+lobby doors. Plinths use the shared `wood` and `brass` materials, stairs and ribs `steel`, glass `glass`.
+
+**Mounting an exhibit.** Every plinth has a group named `mount:E07` (one per exhibit) at the centre of the plinth top. Its
+frame is the plinth's: local +x runs along the hall (the plinth's depth), +z across it (its width), +y is up. Add the
+exhibit's meshes to it (`rt.scene.getObjectByName("mount:E07")`), within the exhibit's `sizeLimit`. The plinth itself is
+`plinth:E07`. Meshes under `mount:*` block a click-to-move ray (see below) but do not collide: collision uses the plinth and
+the assembled size limit.
+
+**Lights.** `Lighting` (`building/daynight.ts`) adds a hemisphere light, a sun and 3 lamp point lights once, none shadow
+casting. With the 8 spotlights of `rt.lights` that is 13 lights, always; day and night change intensity and colour only.
+The lamp lights follow the lamps nearest the camera. `scene.background` and `scene.environmentIntensity` follow the time of
+day. A button in the `daynight` UI layer (bottom left) toggles it; it is a real `<button>`, so it takes keyboard focus.
+
+**The visitor** (`rt.visitor`, `building/visitor.ts`, no renderer needed):
+
+```ts
+rt.visitor.pose            // { x, y (feet), z, yaw, pitch }; the camera eye is y + 1.7
+rt.visitor.update(dt, { forward, strafe })   // real seconds; WASD input, each axis -1..1
+rt.visitor.walkTo({ x, z, y? }, { face? })   // false if no route or still falling; y 5 for the mezzanine, default the floor
+rt.visitor.walkToExhibit("E07")              // stands in front of the plinth and turns to face it
+rt.visitor.walking, .destination, .cancelWalk(), .walkEnded (Emitter<{ arrived }>)
+rt.visitor.enterAt({ x, z, eyeY, yaw, pitch? })   // any pose; the visitor falls to the floor below
+rt.visitor.look(dYaw, dPitch), .reset()
+```
+
+* The body is 0.28 m in radius and 1.8 m tall; it steps up 0.45 m and walks 3 m/s. A frame is clamped to 0.1 s and split into
+  steps of at most 1/60 s, so nothing is skipped. Free roam runs on real time, not on the simulation time scale.
+* `enterAt` is how the tour or Inspect hands over: a pose in mid-air falls (9.81 m/s²) onto the highest floor below it, a pose
+  outside the building moves to the nearest point inside, and a pose in a plinth or wall is pushed out. The player system calls
+  it with the camera's pose whenever the mode becomes `free`.
+* `reset()` (called by `resetAll`) returns the visitor to `VISITOR_START`.
+
+**Collision world** (`building/world.ts`): 2.5D. Obstacles are capsules (walls, railings, the machine volume) and boxes
+(plinths) with a height range; floors are the ground, the mezzanine and the two stair ramps. A visitor cannot leave the
+building, pass a wall, plinth (its assembled size-limit footprint), railing or the reserved machine cylinder, fall off the
+mezzanine, or fall into a stairwell. The rotunda doorway lintels block only the mezzanine, so the halls stay open to the floor.
+`getWorld()` gives the shared instance: `support(x, z, feetY)`, `resolve`, `blocked`, `clampInside`, `segmentWalkable`.
+
+**Waypoint graph** (`building/graph.ts`): `getGraph()` links floor-ring, mezzanine-ring, doorway, hall-aisle, stair and
+per-plinth nodes (`E07` is the standing spot 3.25 m from the plinth in the middle of its clear camera arc, `visitPoint`)
+whenever the straight leg between them can be walked. `findPath(from, to)` returns the points to walk through, or null. The
+minimap and the tour use `rt.visitor.walkTo` for walking and `getGraph()` for node positions; it reaches every plinth and
+the whole mezzanine (tested).
+
+**Free roam input** (`systems/player.ts`): `W A S D` walk (bound with `shortcuts.bind`), dragging the pointer turns the view,
+and a short press without a drag walks to the floor point under the pointer. The nearest mesh under the pointer must be a
+floor (`userData.walkable`); a click on a wall, an exhibit or glass does nothing. Any WASD key press ends a walk.
+
+## Part library (`lib/parts/`)
+
+Shared mechanical parts, so exhibits do not each write their own. Import from `lib/parts` (`index.ts`). Parts take a
+material from `rt.materials` and never create lights. Gears, shafts and pins have their axis along z; the chain lies in the
+xy plane.
+
+* **Involute gears** (`involute.ts`). `GearSpec { teeth, module, pressureAngle = 20°, backlash = 0.05 module, internal }`.
+  `gearDimensions(spec)` gives pitch, base, tip and root radii. `gearOutline(spec)` is the counter-clockwise tooth polygon
+  (true involute flanks, root radius 1.25 m, tooth 0 on +x). Needs at least 8 teeth (use 17+ for a pinion at 20°; very pointed
+  teeth throw `RangeError`); an internal ring gear needs about 33+ teeth and its outline bounds the toothed hole.
+  `centerDistance(a, b)` and `speedRatio(driver, driven)` (−Na/Nb external, +Na/Nb ring and pinion) give the layout and the
+  ratio. **Phase:** `meshedAngle(Na, Nb, angleA, axis = 0)` is the rotation of B (centre in direction `axis` from A) that
+  keeps the teeth interleaved for any `angleA`; `internalMeshedAngle(ringTeeth, pinionTeeth, ringAngle, axis)` is the pinion
+  inside a ring. Drive the angle of the driver only and derive the rest with these, so the gears cannot drift out of mesh.
+  `meshCollisions(a, b, samples = 360)` returns the driver angles at which the two outlines overlap (empty = clean mesh;
+  put the internal gear first). Backlash makes a clean mesh strictly non-touching.
+* **Gear meshes** (`gear.ts`). `gearGeometry(spec, { thickness, bore, outerRadius })` and `new Gear(spec, material, options)`
+  (`mesh`, `dimensions`, `setAngle(rad)`, `dispose()`).
+* **Rods, shafts, pins** (`rods.ts`). `createRod(a, b, radius, material)` and `placeRod(rod, a, b)` (call every frame for a
+  moving link), `createShaft(length, radius, material)` (centred, along z), `createPin(length, radius, material)` (with a head).
+* **Springs** (`spring.ts`). `new Spring({ coils, radius, wireRadius, restLength, stiffness }, material)`: `mesh`,
+  `setLength(l)` redraws the helix (stops at `solidLength`), `force`, `energy`. Pure helpers `springForce`, `springEnergy`,
+  `helicalSpringRate(G, wireDiameter, coilDiameter, activeCoils)`.
+* **Chains** (`chain.ts`). `new ChainPath(wheels)` with `{ x, y, radius }` wheels listed counter-clockwise around the loop: the
+  closed outer-tangent belt, `length`, `pointAt(s)` → `{ x, y, angle }`. `new Chain(path, { pitch, width }, material)` is an
+  `InstancedMesh` of links (`linkCount` rounded to close the loop, `setOffset(s)` slides them). Drive `s` from the sprocket
+  angle × pitch radius.
+* **Live plot** (`plot.ts`, `plot-data.ts`). `new LivePlot({ width, height, capacity, x?, y?, xWindow?, title?, xLabel?, yLabel? })`:
+  `addSeries(name, color)` returns a `PlotSeries`; `push(index, x, y)` (ring buffer, oldest dropped; a NaN y leaves a gap);
+  `series.replace(xs, ys)` for a fixed reference curve; `draw()` once per frame; show `canvas` in the DOM or `texture` on a mesh.
+  Axes autoscale unless `x`/`y` are fixed; `xWindow` scrolls a time plot. Title, labels and series names are passed in already
+  translated from `rt.strings`. The pure data path (`computeRange`, `niceTicks`, `toPixelX/Y`, `drawPlot(ctx, series, layout)`)
+  is testable without a canvas.
 
 ## Tests
 
