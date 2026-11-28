@@ -19,6 +19,7 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
 | `systems/` | One module per system: `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. Later tickets add the rest. |
 | `strings/` | `ui.ts` and one file per item. |
+| `lib/parts/` | Shared parts: involute gears, rods and pins, springs, chains, the live plot. |
 
 ## Boot and systems (`core/boot.ts`)
 
@@ -231,6 +232,40 @@ The scene owns `LIGHT_BUDGET.spots` (8) spotlights from the start, of which the 
 (none at low quality). Each frame `rt.lights.update(camera.position)` moves them to the nearest plinths (`rt.lights.assigned`
 lists the ids). The count of lights and of shadow casters never changes while running, so shaders never recompile. **Exhibits
 never create lights.** Exhibit meshes should set `castShadow = true`, and plinths and floors `receiveShadow = true`.
+
+## Part library (`lib/parts/`)
+
+Shared mechanical parts, so exhibits do not each write their own. Import from `lib/parts` (`index.ts`). Parts take a
+material from `rt.materials` and never create lights. Gears, shafts and pins have their axis along z; the chain lies in the
+xy plane.
+
+* **Involute gears** (`involute.ts`). `GearSpec { teeth, module, pressureAngle = 20°, backlash = 0.05 module, internal }`.
+  `gearDimensions(spec)` gives pitch, base, tip and root radii. `gearOutline(spec)` is the counter-clockwise tooth polygon
+  (true involute flanks, root radius 1.25 m, tooth 0 on +x). Needs at least 8 teeth (use 17+ for a pinion at 20°; very pointed
+  teeth throw `RangeError`); an internal ring gear needs about 33+ teeth and its outline bounds the toothed hole.
+  `centerDistance(a, b)` and `speedRatio(driver, driven)` (−Na/Nb external, +Na/Nb ring and pinion) give the layout and the
+  ratio. **Phase:** `meshedAngle(Na, Nb, angleA, axis = 0)` is the rotation of B (centre in direction `axis` from A) that
+  keeps the teeth interleaved for any `angleA`; `internalMeshedAngle(ringTeeth, pinionTeeth, ringAngle, axis)` is the pinion
+  inside a ring. Drive the angle of the driver only and derive the rest with these, so the gears cannot drift out of mesh.
+  `meshCollisions(a, b, samples = 360)` returns the driver angles at which the two outlines overlap (empty = clean mesh;
+  put the internal gear first). Backlash makes a clean mesh strictly non-touching.
+* **Gear meshes** (`gear.ts`). `gearGeometry(spec, { thickness, bore, outerRadius })` and `new Gear(spec, material, options)`
+  (`mesh`, `dimensions`, `setAngle(rad)`, `dispose()`).
+* **Rods, shafts, pins** (`rods.ts`). `createRod(a, b, radius, material)` and `placeRod(rod, a, b)` (call every frame for a
+  moving link), `createShaft(length, radius, material)` (centred, along z), `createPin(length, radius, material)` (with a head).
+* **Springs** (`spring.ts`). `new Spring({ coils, radius, wireRadius, restLength, stiffness }, material)`: `mesh`,
+  `setLength(l)` redraws the helix (stops at `solidLength`), `force`, `energy`. Pure helpers `springForce`, `springEnergy`,
+  `helicalSpringRate(G, wireDiameter, coilDiameter, activeCoils)`.
+* **Chains** (`chain.ts`). `new ChainPath(wheels)` with `{ x, y, radius }` wheels listed counter-clockwise around the loop: the
+  closed outer-tangent belt, `length`, `pointAt(s)` → `{ x, y, angle }`. `new Chain(path, { pitch, width }, material)` is an
+  `InstancedMesh` of links (`linkCount` rounded to close the loop, `setOffset(s)` slides them). Drive `s` from the sprocket
+  angle × pitch radius.
+* **Live plot** (`plot.ts`, `plot-data.ts`). `new LivePlot({ width, height, capacity, x?, y?, xWindow?, title?, xLabel?, yLabel? })`:
+  `addSeries(name, color)` returns a `PlotSeries`; `push(index, x, y)` (ring buffer, oldest dropped; a NaN y leaves a gap);
+  `series.replace(xs, ys)` for a fixed reference curve; `draw()` once per frame; show `canvas` in the DOM or `texture` on a mesh.
+  Axes autoscale unless `x`/`y` are fixed; `xWindow` scrolls a time plot. Title, labels and series names are passed in already
+  translated from `rt.strings`. The pure data path (`computeRange`, `niceTicks`, `toPixelX/Y`, `drawPlot(ctx, series, layout)`)
+  is testable without a canvas.
 
 ## Tests
 
