@@ -18,7 +18,7 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `building/` | The museum building and the visitor: collision world, waypoint graph, walking body, generated textures, shell and fixtures, day and night. Pure parts run in Node. |
 | `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
 | `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
-| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. Later tickets add the rest. |
+| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`, `display.ts` adds the quality selector, fps counter and screenshot. Later tickets add the rest. |
 | `strings/` | `ui.ts` and one file per item. |
 | `lib/parts/` | Shared parts: involute gears, rods and pins, springs, chains, the live plot. |
 
@@ -38,9 +38,10 @@ export const system: System = {
 };
 ```
 
-`AppContext` is the `Runtime` plus `view` (`view.renderer`). A module with no `system` export throws.
-Each system's `init` is tracked with `ctx.loading.begin(name)`, so the loading screen (R18) reads
-`ctx.loading.progress` (0–1), `ctx.loading.current` and `ctx.loading.changes`.
+`AppContext` is the `Runtime` plus `view` (`view.renderer`, `view.viewport`, `view.capture()`). A module with no `system` export throws.
+Boot registers every system's `init` with `ctx.loading.begin(name)` before running the first, so the loading screen (R18) reads
+`ctx.loading.progress` (0–1), `ctx.loading.current` (the earliest unfinished item) and `ctx.loading.changes`.
+After the last `init`, `view.start()` draws the first frame, the loading screen is removed, and only then does `ready` become true.
 
 ## Runtime (`core/runtime.ts`)
 
@@ -49,7 +50,7 @@ Each system's `init` is tracked with `ctx.loading.begin(name)`, so the loading s
 | Field | Purpose |
 | --- | --- |
 | `params` | Parsed URL parameters. |
-| `quality` | `QUALITY_SETTINGS[params.quality]`: `shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`. Low has no shadows (R15). |
+| `quality` | `QualityControl`: `level`, `settings` (`shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`), `set(level)`, `changes`. Starts at `?quality=`; low has no shadows (R15). See Quality below. |
 | `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `tour`, `marble`, `loading`, `visitor` | Described below. |
 | `scene`, `camera` | The shared `THREE.Scene` and the 60° vertical FOV `PerspectiveCamera`, placed at `VISITOR_START`. |
 | `frames` | `Emitter<{dt, frame}>`, emitted once per rendered frame after the simulation steps and before drawing. Camera control and per-frame UI hook in here. |
@@ -329,3 +330,21 @@ xy plane.
 
 Co-located `*.test.ts` in `src/` and anything in `tests/**/*.test.ts` run under `vitest run`. Keep each test under its budget
 (a stage test under 30 s of wall time); fast-forward with `sim.run` or `sim.stepN`, never real time.
+
+## Quality, loading screen, resize, screenshot and fps (R15, R18, R19, R24)
+
+* **Quality (`core/quality.ts`).** `rt.quality.set("low" | "medium" | "high")` switches while running. Low turns shadows off:
+  `renderer.shadowMap.enabled` and the light rig's shadow casters (`lights.applyQuality`); medium and high use 1024 and 2048 shadow maps.
+  Switching rebuilds materials once; it adds and removes no light. The pixel-ratio cap follows the level (1, 1.5, 2). `antialias` is
+  fixed when the renderer is created, so it follows the level at load only. `systems/display.ts` adds a labelled quality `<select>`
+  in the `display` UI layer.
+* **Loading screen (`core/loading-screen.ts`).** An opaque full-window cover (not a UI layer, so `?record=1` does not hide it) with a
+  `role="progressbar"`, created before the canvas and removed after the first complete frame. Its progress never goes backwards.
+  Register any asset work with `ctx.loading.begin(label)` inside `init`.
+* **Resize and density (`core/viewport.ts`).** `view.viewport.size` is `{ width, height, pixelRatio, aspect }` in CSS pixels; `view.viewport.changes`
+  emits on window resize, on a change of `devicePixelRatio` (moving between displays) and on a quality change. The ratio is
+  `min(devicePixelRatio, quality cap)`, lowered so the drawing buffer stays within 3840×2160 pixels. Designed for 1280×720 to 3840×2160;
+  UI uses viewport-relative sizes.
+* **Screenshot (`P`) and fps (`F`).** `systems/display.ts` binds both reserved keys. `P` draws the scene and saves the canvas as
+  `museum-YYYYMMDD-HHMMSS.png` (the UI is not included). `F` shows or hides a counter averaged over 0.5 s of real time (`core/fps.ts`).
+  Both keys work with `?record=1`, though the counter is hidden there.

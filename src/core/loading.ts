@@ -1,33 +1,36 @@
 import { Emitter } from "./emitter";
 
+interface Work {
+  readonly label: string;
+  done: boolean;
+}
+
 /** Tracks load work so the loading screen (R18) can show progress. */
 export class Loading {
-  private started = 0;
-  private finished = 0;
-  private label = "";
+  private readonly work: Work[] = [];
   readonly changes = new Emitter<void>();
 
   /** Registers a piece of work; call the returned function when it is done. */
   begin(label: string): () => void {
-    this.started++;
-    this.label = label;
+    const item: Work = { label, done: false };
+    this.work.push(item);
     this.changes.emit();
-    let done = false;
     return () => {
-      if (done) return;
-      done = true;
-      this.finished++;
+      if (item.done) return;
+      item.done = true;
       this.changes.emit();
     };
   }
 
   /** 0-1. 1 when nothing is outstanding. */
   get progress(): number {
-    return this.started === 0 ? 1 : this.finished / this.started;
+    if (this.work.length === 0) return 1;
+    return this.work.filter((w) => w.done).length / this.work.length;
   }
 
-  /** The label of the most recently started piece of work. */
+  /** The label of the earliest piece of work still outstanding, else of the last one finished. */
   get current(): string {
-    return this.label;
+    const open = this.work.find((w) => !w.done);
+    return (open ?? this.work[this.work.length - 1])?.label ?? "";
   }
 }
