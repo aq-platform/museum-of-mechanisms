@@ -15,7 +15,8 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `layout.ts` | Plan of the building: halls, plinths, size limits, rotunda, mezzanine, stairs, camera numbers. |
 | `core/` | Simulation, registry, rng, params, mode, units, strings, shortcuts, UI layers, materials, lights, text textures, hook, boot. |
 | `audio/` | `AudioEngine`, the WebAudio backend and the recording null backend. |
-| `systems/` | One module per system. Empty until later tickets add to it. |
+| `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
+| `systems/` | One module per system: `marble.ts` builds the machine from `marble/stages/*/index.ts`. Later tickets add the rest. |
 | `strings/` | `ui.ts` and one file per item. |
 
 ## Boot and systems (`core/boot.ts`)
@@ -60,6 +61,8 @@ Each system's `init` is tracked with `ctx.loading.begin(name)`, so the loading s
   `dt`. `window.__museum.setTimeScale` calls it.
 * **Headless.** `sim.stepN(n)` and `sim.run(seconds)` run exact fixed steps, ignoring the time scale. Tests fast-forward
   with these. `sim.stepCount` and `sim.time` (simulated seconds) count since the last reset.
+* **After each step.** `sim.afterStep` (`Emitter<number>`, the fixed dt) fires after every mechanism has stepped. The marble
+  machine steps its physics world there, once per fixed step.
 * **Mechanisms.** Exhibits and stages register a `Mechanism`:
 
   ```ts
@@ -122,7 +125,7 @@ item's strings file has a `name` key, else the catalog name. Systems feed the ho
 
 * Tour system: `rt.tour.attach({ startAt(stop) })` once; it updates `rt.tour.status`, `currentStop`, `log`
   (`{ stop, id, subject, start, end, operating }`, times in simulated seconds). `goTo("T05")` returns false until a tour is attached.
-* Marble machine: `rt.marble.attach({ marbles(), lostCount() })` once.
+* Marble machine: `MarbleMachine` (built by `systems/marble.ts`) calls `rt.marble.attach({ marbles(), lostCount() })` once; see `marble/README.md`.
 
 ## Strings (`core/strings.ts`, `src/strings/`) (R14)
 
