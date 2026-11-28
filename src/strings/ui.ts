@@ -26,6 +26,9 @@ export const en = {
   "shortcut.tourSpeed1": "Tour speed 1×",
   "shortcut.tourSpeed2": "Tour speed 2×",
   "shortcut.tourSpeed4": "Tour speed 4×",
+  "daynight.toggle": "Switch between day and night lighting",
+  "daynight.day": "Day",
+  "daynight.night": "Night",
 } as const satisfies Record<string, string>;
 
 export const es: Record<keyof typeof en, string> = {
@@ -56,4 +59,7 @@ export const es: Record<keyof typeof en, string> = {
   "shortcut.tourSpeed1": "Velocidad de la visita 1×",
   "shortcut.tourSpeed2": "Velocidad de la visita 2×",
   "shortcut.tourSpeed4": "Velocidad de la visita 4×",
+  "daynight.toggle": "Cambiar entre iluminación de día y de noche",
+  "daynight.day": "Día",
+  "daynight.night": "Noche",
 };
