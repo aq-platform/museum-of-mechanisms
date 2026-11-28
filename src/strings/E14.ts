@@ -1,0 +1,56 @@
+const placardEn =
+  "A steel cup with teeth on its rim is squeezed into an oval by a turning cam. The oval presses the cup's teeth into a stiff outer ring with two more teeth, but only at the two ends of the oval. Each turn of the cam makes the cup slip back by those two teeth, so at the start the cup turns once for every twenty-five turns of the cam. Open the cutaway to see where the teeth mesh.";
+const placardEs =
+  "Una copa de acero con dientes en el borde es aplastada hasta quedar ovalada por una leva que gira. El óvalo hunde los dientes de la copa en un anillo rígido con dos dientes más, pero solo en los dos extremos del óvalo. Cada vuelta de la leva hace retroceder la copa esos dos dientes, así que con el ajuste inicial la copa da una vuelta por cada veinticinco de la leva. Abre el corte para ver dónde engranan.";
+
+export const en = {
+  name: "Strain-wave drive",
+  placard: placardEn,
+  origin: "Harmonic Drive, invented by C. Walton Musser, United Shoe Machinery Corporation, United States",
+  era: "1955 to today",
+  summary: "An oval cam flexes a toothed cup against a ring with two more teeth, giving a huge reduction in one stage.",
+  "control.flexTeeth": "Flex spline teeth",
+  "control.fixed": "Held still",
+  "control.inputSpeed": "Input speed",
+  "option.fixed.circular": "Outer ring (circular spline)",
+  "option.fixed.flex": "Toothed cup (flex spline)",
+  "readout.reduction": "Reduction",
+  "readout.inputSpeed": "Cam speed",
+  "readout.outputSpeed": "Output speed",
+  "readout.flexDeflection": "Cup deflection",
+  "readout.engagedTeeth": "Teeth in mesh",
+  "part.flexSpline": "Flex spline (toothed cup)",
+  "part.circularSpline": "Circular spline (outer ring)",
+  "part.waveGenerator": "Wave generator (oval cam)",
+  "part.bearing": "Wave bearing",
+  "part.inputShaft": "Input shaft",
+  "part.cupFlange": "Cup flange (output)",
+  "part.housing": "Glass housing",
+  "part.base": "Base and motor",
+};
+
+export const es: Record<keyof typeof en, string> = {
+  name: "Reductor de onda de deformación",
+  placard: placardEs,
+  origin: "Harmonic Drive, inventado por C. Walton Musser, United Shoe Machinery Corporation, Estados Unidos",
+  era: "De 1955 a hoy",
+  summary: "Una leva oval flexiona una copa dentada contra un anillo con dos dientes más y logra una gran reducción en una sola etapa.",
+  "control.flexTeeth": "Dientes de la copa flexible",
+  "control.fixed": "Pieza fija",
+  "control.inputSpeed": "Velocidad de entrada",
+  "option.fixed.circular": "Anillo exterior (corona rígida)",
+  "option.fixed.flex": "Copa dentada (corona flexible)",
+  "readout.reduction": "Reducción",
+  "readout.inputSpeed": "Velocidad de la leva",
+  "readout.outputSpeed": "Velocidad de salida",
+  "readout.flexDeflection": "Deformación de la copa",
+  "readout.engagedTeeth": "Dientes engranados",
+  "part.flexSpline": "Corona flexible (copa dentada)",
+  "part.circularSpline": "Corona rígida (anillo exterior)",
+  "part.waveGenerator": "Generador de onda (leva oval)",
+  "part.bearing": "Rodamiento de onda",
+  "part.inputShaft": "Eje de entrada",
+  "part.cupFlange": "Brida de la copa (salida)",
+  "part.housing": "Cubierta de vidrio",
+  "part.base": "Base y motor",
+};
