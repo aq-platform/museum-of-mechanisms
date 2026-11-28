@@ -13,9 +13,15 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `main.ts` | Calls `boot` with the `systems/*.ts` and `strings/*.ts` globs. Never edited by later tickets. |
 | `catalog.ts` | The 40 exhibits and 30 stages: id, English name, hall, showpiece flag; `parseTourStop`. |
 | `layout.ts` | Plan of the building: halls, plinths, size limits, rotunda, mezzanine, stairs, camera numbers. |
-| `core/` | Simulation, registry, rng, params, mode, units, strings, shortcuts, UI layers, materials, lights, text textures, hook, boot. |
+| `core/` | Simulation, registry, rng, params, mode, units, strings, shortcuts, UI layers, materials, generated textures, lights, text textures, hook, boot. |
 | `audio/` | `AudioEngine`, the WebAudio backend and the recording null backend. |
+<<<<<<< HEAD
 | `systems/` | One module per system. `display.ts` (quality selector, fps counter, screenshot); later tickets add more. |
+=======
+| `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
+| `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
+| `systems/` | One module per system: `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. Later tickets add the rest. |
+>>>>>>> refs/remotes/central/main
 | `strings/` | `ui.ts` and one file per item. |
 
 ## Boot and systems (`core/boot.ts`)
@@ -61,6 +67,8 @@ After the last `init`, `view.start()` draws the first frame, the loading screen 
   `dt`. `window.__museum.setTimeScale` calls it.
 * **Headless.** `sim.stepN(n)` and `sim.run(seconds)` run exact fixed steps, ignoring the time scale. Tests fast-forward
   with these. `sim.stepCount` and `sim.time` (simulated seconds) count since the last reset.
+* **After each step.** `sim.afterStep` (`Emitter<number>`, the fixed dt) fires after every mechanism has stepped. The marble
+  machine steps its physics world there, once per fixed step.
 * **Mechanisms.** Exhibits and stages register a `Mechanism`:
 
   ```ts
@@ -123,7 +131,7 @@ item's strings file has a `name` key, else the catalog name. Systems feed the ho
 
 * Tour system: `rt.tour.attach({ startAt(stop) })` once; it updates `rt.tour.status`, `currentStop`, `log`
   (`{ stop, id, subject, start, end, operating }`, times in simulated seconds). `goTo("T05")` returns false until a tour is attached.
-* Marble machine: `rt.marble.attach({ marbles(), lostCount() })` once.
+* Marble machine: `MarbleMachine` (built by `systems/marble.ts`) calls `rt.marble.attach({ marbles(), lostCount() })` once; see `marble/README.md`.
 
 ## Strings (`core/strings.ts`, `src/strings/`) (R14)
 
@@ -182,11 +190,22 @@ above the canvas. A layer ignores the pointer; give interactive children `pointe
 * `VISITOR_START`: lobby, eye height, facing the rotunda. `footprint(plinth)` and `distanceToRect` are the geometry helpers
   behind the clear-arc check.
 
-## Materials (`core/materials.ts`)
+## Materials and textures (`core/materials.ts`, `core/textures.ts`) (R17)
 
-`rt.materials.get("brass" | "steel" | "wood" | "glass")` returns one shared coloured PBR material per kind. Use these for every
-mesh; none renders in a default grey. `setMaps(kind, { map, roughnessMap, bumpMap, normalMap })` is how the generated
-textures plug in later.
+Every material carries a texture set (colour, roughness and bump maps) generated at runtime from pure functions of (u, v), in
+`core/textures.ts`: tileable value noise (`hash2`, `periodicNoise`, `fbm`), written straight into `DataTexture`s, so generation needs no
+canvas, runs in Node and is identical every time (`TEXTURE_SIZE` 256). Textures are built on first use.
+
+* `rt.materials.get("brass" | "steel" | "wood" | "glass")`: one shared PBR material per kind, for exhibits and stages.
+* `rt.materials.surface(name)`: the shared material of a hall surface. `SURFACE_NAMES` are the seven floor patterns of `layout.ts`
+  (`stone-slabs` lobby, `compass-star` rotunda, `herringbone-parquet`, `diamond-plate`, `blueprint-grid`, `brick-basketweave`,
+  `ivory-checker`) and the walls and trim `wall-stone`, `wall-dark-wood`, `wall-green-steel`, `wall-plaster`, `wall-brick`,
+  `wall-walnut`, `cast-iron`, `ivory`.
+* `surfacesOf(spaceId)` gives `{ floor, wall }` for `"rotunda"`, `"lobby"` or a hall id (section 3's materials per space).
+* `rt.materials.mesh(geometry, kindOrSurface)` makes a `Mesh` with the shared material. Use it or `get`/`surface`; never construct a
+  mesh with a default material. Textures are shared, so repeat a pattern by scaling the geometry's UVs, not `texture.repeat`.
+* `materials.test.ts` asserts every kind and surface has all three maps, every layout floor pattern has a surface, and every mesh
+  made through the API has a textured, named material.
 
 ## Audio (`audio/engine.ts`) (R07)
 

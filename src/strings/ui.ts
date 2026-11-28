@@ -12,6 +12,7 @@ export const en = {
   "status.running": "Running",
   "status.paused": "Paused",
   "status.notOperating": "Not operating",
+<<<<<<< HEAD
   "loading.title": "The Museum of Mechanisms",
   "loading.progress": "Loading",
   "quality.label": "Quality",
@@ -19,6 +20,9 @@ export const en = {
   "quality.medium": "Medium",
   "quality.high": "High",
   "fps.unit": "fps",
+=======
+  "marble.passes": "Marbles passed",
+>>>>>>> refs/remotes/central/main
   "shortcut.forward": "Walk forward",
   "shortcut.left": "Walk left",
   "shortcut.back": "Walk backward",
@@ -33,6 +37,13 @@ export const en = {
   "shortcut.tourSpeed1": "Tour speed 1×",
   "shortcut.tourSpeed2": "Tour speed 2×",
   "shortcut.tourSpeed4": "Tour speed 4×",
+  "panel.play": "Play",
+  "panel.pause": "Pause",
+  "panel.speed": "Speed",
+  "panel.reset": "Reset",
+  "panel.cutaway": "Cutaway",
+  "placard.origin": "Origin",
+  "placard.era": "Era",
 } as const satisfies Record<string, string>;
 
 export const es: Record<keyof typeof en, string> = {
@@ -49,6 +60,7 @@ export const es: Record<keyof typeof en, string> = {
   "status.running": "En marcha",
   "status.paused": "En pausa",
   "status.notOperating": "Fuera de servicio",
+<<<<<<< HEAD
   "loading.title": "El Museo de los Mecanismos",
   "loading.progress": "Cargando",
   "quality.label": "Calidad",
@@ -56,6 +68,9 @@ export const es: Record<keyof typeof en, string> = {
   "quality.medium": "Media",
   "quality.high": "Alta",
   "fps.unit": "fps",
+=======
+  "marble.passes": "Canicas que han pasado",
+>>>>>>> refs/remotes/central/main
   "shortcut.forward": "Avanzar",
   "shortcut.left": "Ir a la izquierda",
   "shortcut.back": "Retroceder",
@@ -70,4 +85,11 @@ export const es: Record<keyof typeof en, string> = {
   "shortcut.tourSpeed1": "Velocidad de la visita 1×",
   "shortcut.tourSpeed2": "Velocidad de la visita 2×",
   "shortcut.tourSpeed4": "Velocidad de la visita 4×",
+  "panel.play": "Reproducir",
+  "panel.pause": "Pausar",
+  "panel.speed": "Velocidad",
+  "panel.reset": "Reiniciar",
+  "panel.cutaway": "Corte transversal",
+  "placard.origin": "Origen",
+  "placard.era": "Época",
 };
