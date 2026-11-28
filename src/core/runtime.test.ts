@@ -108,7 +108,8 @@ describe("runtime", () => {
     const rt = make("?exhibit=E07&seed=42&quality=low&record=1");
     expect(rt.mode.state).toEqual({ name: "inspect", target: "E07" });
     expect(rt.rng.seed).toBe(42);
-    expect(rt.quality).toBe(QUALITY_SETTINGS.low);
+    expect(rt.quality.level).toBe("low");
+    expect(rt.quality.settings).toBe(QUALITY_SETTINGS.low);
     expect(rt.ui.layer("hud").visible).toBe(false);
     expect(rt.ui.layer("captions").visible).toBe(true);
   });

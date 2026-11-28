@@ -11,8 +11,7 @@ import { Materials } from "./materials";
 import { ModeStore, initialMode } from "./mode";
 import { parseParams } from "./params";
 import type { Params } from "./params";
-import { QUALITY_SETTINGS } from "./quality";
-import type { QualitySettings } from "./quality";
+import { QualityControl } from "./quality";
 import { Registry } from "./registry";
 import { Rng } from "./rng";
 import { Shortcuts } from "./shortcuts";
@@ -32,7 +31,8 @@ export interface FrameInfo {
 /** Everything a system needs, apart from the renderer. */
 export interface Runtime {
   readonly params: Params;
-  readonly quality: QualitySettings;
+  /** The current quality level and its settings (R15). Switching it updates the light rig; the view follows. */
+  readonly quality: QualityControl;
   readonly rng: Rng;
   readonly registry: Registry;
   readonly sim: Simulation;
@@ -69,7 +69,7 @@ export interface RuntimeOptions {
 /** Builds every shared service. Needs no WebGL, so tests and Node can create one. */
 export function createRuntime(options: RuntimeOptions): Runtime {
   const params = parseParams(options.search);
-  const quality = QUALITY_SETTINGS[params.quality];
+  const quality = new QualityControl(params.quality);
   const rng = new Rng(params.seed);
   const registry = new Registry();
   const sim = new Simulation(registry, rng);
@@ -90,6 +90,11 @@ export function createRuntime(options: RuntimeOptions): Runtime {
 
   const anchors = PLINTHS.map((p) => ({ id: p.id, position: { x: p.x, y: p.plinth.height, z: p.z } }));
 
+  const lights = new LightRig(scene, anchors, quality.settings);
+  quality.changes.on(() => {
+    lights.applyQuality(quality.settings);
+  });
+
   return {
     params,
     quality,
@@ -103,7 +108,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
     ui: new UiLayers(options.uiRoot, params.record),
     audio: new AudioEngine(options.audioBackend ?? new NullBackend()),
     materials: new Materials(),
-    lights: new LightRig(scene, anchors, quality),
+    lights,
     tour: new TourState(),
     marble: new MarbleState(),
     loading: new Loading(),
