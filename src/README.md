@@ -18,11 +18,7 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `building/` | The museum building and the visitor: collision world, waypoint graph, walking body, generated textures, shell and fixtures, day and night. Pure parts run in Node. |
 | `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
 | `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
-<<<<<<< HEAD
-| `systems/` | One module per system: `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. `display.ts` adds the quality selector, fps counter and screenshot. Later tickets add the rest. |
-=======
-| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. Later tickets add the rest. |
->>>>>>> refs/remotes/central/main
+| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`, `display.ts` adds the quality selector, fps counter and screenshot. Later tickets add the rest. |
 | `strings/` | `ui.ts` and one file per item. |
 | `lib/parts/` | Shared parts: involute gears, rods and pins, springs, chains, the live plot. |
 
@@ -54,13 +50,8 @@ After the last `init`, `view.start()` draws the first frame, the loading screen 
 | Field | Purpose |
 | --- | --- |
 | `params` | Parsed URL parameters. |
-<<<<<<< HEAD
 | `quality` | `QualityControl`: `level`, `settings` (`shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`), `set(level)`, `changes`. Starts at `?quality=`; low has no shadows (R15). See Quality below. |
-| `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `tour`, `marble`, `loading` | Described below. |
-=======
-| `quality` | `QUALITY_SETTINGS[params.quality]`: `shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`. Low has no shadows (R15). |
 | `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `tour`, `marble`, `loading`, `visitor` | Described below. |
->>>>>>> refs/remotes/central/main
 | `scene`, `camera` | The shared `THREE.Scene` and the 60° vertical FOV `PerspectiveCamera`, placed at `VISITOR_START`. |
 | `frames` | `Emitter<{dt, frame}>`, emitted once per rendered frame after the simulation steps and before drawing. Camera control and per-frame UI hook in here. |
 | `resetAll()` | R22. Same as `sim.resetAll()`. |
