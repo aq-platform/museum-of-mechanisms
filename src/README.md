@@ -1,0 +1,223 @@
+# Runtime core
+
+The contracts every exhibit, stage and system codes against. Covers spec sections 1, 2 and 7
+(R02 hooks, R07, R11, R13, R14, R15, R16, R18, R21, R22, R23 foundations).
+
+Coordinates: metres, x east, z south, y up. All physical quantities in code, metrics and
+`window.__museum` are SI; only display converts (`units`).
+
+## Layout of the source
+
+| Path | What |
+| --- | --- |
+| `main.ts` | Calls `boot` with the `systems/*.ts` and `strings/*.ts` globs. Never edited by later tickets. |
+| `catalog.ts` | The 40 exhibits and 30 stages: id, English name, hall, showpiece flag; `parseTourStop`. |
+| `layout.ts` | Plan of the building: halls, plinths, size limits, rotunda, mezzanine, stairs, camera numbers. |
+| `core/` | Simulation, registry, rng, params, mode, units, strings, shortcuts, UI layers, materials, lights, text textures, hook, boot. |
+| `audio/` | `AudioEngine`, the WebAudio backend and the recording null backend. |
+| `systems/` | One module per system. Empty until later tickets add to it. |
+| `strings/` | `ui.ts` and one file per item. |
+
+## Boot and systems (`core/boot.ts`)
+
+`main.ts` calls `boot({ systems, strings })`. Boot builds the `Runtime`, the renderer (`View`), installs
+`window.__museum` (with `ready: false`), then initialises each module of `src/systems/*.ts`
+**sequentially** and sets `ready = true`, then starts the frame loop.
+
+A system module exports:
+
+```ts
+export const system: System = {
+  name: "player",     // diagnostics, and the tie-break for order
+  order: 0,           // optional; lower starts first, then by name
+  init(ctx: AppContext) { /* ...may be async... */ },
+};
+```
+
+`AppContext` is the `Runtime` plus `view` (`view.renderer`). A module with no `system` export throws.
+Each system's `init` is tracked with `ctx.loading.begin(name)`, so the loading screen (R18) reads
+`ctx.loading.progress` (0–1), `ctx.loading.current` and `ctx.loading.changes`.
+
+## Runtime (`core/runtime.ts`)
+
+`createRuntime({ search, stringModules, uiRoot, audioBackend? })` needs no WebGL (tests build one in Node).
+
+| Field | Purpose |
+| --- | --- |
+| `params` | Parsed URL parameters. |
+| `quality` | `QUALITY_SETTINGS[params.quality]`: `shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`. Low has no shadows (R15). |
+| `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `tour`, `marble`, `loading` | Described below. |
+| `scene`, `camera` | The shared `THREE.Scene` and the 60° vertical FOV `PerspectiveCamera`, placed at `VISITOR_START`. |
+| `frames` | `Emitter<{dt, frame}>`, emitted once per rendered frame after the simulation steps and before drawing. Camera control and per-frame UI hook in here. |
+| `resetAll()` | R22. Same as `sim.resetAll()`. |
+
+## Simulation (`core/sim.ts`, `core/registry.ts`)
+
+* **Fixed step.** `FIXED_DT = 1/120`. `sim.advance(realSeconds)` is called once per rendered frame; it
+  adds `realSeconds × timeScale` to an accumulator and runs `floor(accumulator / FIXED_DT)` steps. A frame is
+  clamped to 0.25 s and one call to 1200 steps (excess time is dropped), so a stalled tab never fast-forwards.
+* **Time scale (R21).** `sim.setTimeScale(x)` clamps to 0.25–4 (NaN ignored). It changes how many steps run, never
+  `dt`. `window.__museum.setTimeScale` calls it.
+* **Headless.** `sim.stepN(n)` and `sim.run(seconds)` run exact fixed steps, ignoring the time scale. Tests fast-forward
+  with these. `sim.stepCount` and `sim.time` (simulated seconds) count since the last reset.
+* **Mechanisms.** Exhibits and stages register a `Mechanism`:
+
+  ```ts
+  rt.registry.register({
+    id: "E07",                    // E01–E40 or M01–M30; unknown or duplicate ids throw
+    step(dt) {},                  // every fixed step (dt is always 1/120); never throttled
+    reset() {},                   // optional: back to the starting state
+    sync() {},                    // optional: copy state to meshes
+    metrics() { return {}; },     // optional: numbers named in the criterion, SI units
+    passCount() { return 0; },    // optional: stages
+    bounds: new Sphere(...),      // optional: for off-screen throttling
+  });
+  ```
+
+  Stepping always runs in **catalog order** (E01…E40, M01…M30), regardless of registration order.
+* **Operating.** `registry.isOperating(id)` is true when the id is registered, not paused
+  (`registry.setPaused`) and neither its `step` nor its `sync` has thrown. A throw is logged once with
+  `console.error`, the mechanism is no longer stepped, and `registry.error(id)` holds the error.
+  `registry.status(id)` gives `running`, `paused` or `notOperating` for the directory board (R10).
+* **Off-screen throttling (R23).** Every mechanism steps on every fixed step, in view or not. Only `sync` is
+  throttled: a mechanism with `bounds` outside the camera frustum syncs every 8th frame
+  (`OFFSCREEN_SYNC_INTERVAL`); others sync every frame. State is therefore continuous.
+* **Reset (R22).** `sim.resetAll()` resets the random streams, then every mechanism (clearing paused and
+  error state), the clock and the accumulator, then emits `sim.resets`. The camera listens and returns to
+  `VISITOR_START`. Systems with their own state (marble machine, tour) listen to `sim.resets`.
+
+## Randomness (`core/rng.ts`)
+
+One seed (`?seed=`, default 1). `rt.rng.stream(name)` returns the same `RngStream` for a name every time; its
+sequence depends only on the seed and the name, so adding a stream never shifts another. Use the exhibit id,
+`"marble"`, `"tour"` and so on. Methods: `next()` ∈ [0,1), `range(a,b)`, `int(n)`, `chance(p)`, `pick(arr)`,
+`normal(mean, sd)`, `shuffle(arr)`, `reset()`. Never use `Math.random` in simulation or tour code.
+
+## URL parameters (`core/params.ts`) and modes (`core/mode.ts`)
+
+`parseParams(search)`: `exhibit` (E01–E40), `stage` (M01–M30), `tour` (`1`), `record` (`1`), `seed` (integer, wrapped to
+unsigned 32-bit), `quality` (`low`/`medium`/`high`, default medium). Invalid values fall back to the default.
+
+`rt.mode` (`ModeStore`) holds `state: { name: "free" | "tour" | "inspect", target }` and `changes`. Methods:
+`free()`, `tour()`, `inspect(id)`. The start mode is the tour for `tour=1`, else Inspect for `exhibit`, else Inspect
+for `stage`, else Free roam.
+
+`?record=1`: `rt.ui.layer(name)` creates every layer except `captions` hidden, and `setVisible(true)` cannot show it.
+
+## `window.__museum` (`core/hook.ts`)
+
+```ts
+ready: boolean                    // true when loading completes
+exhibits: { id, name, running, metrics }[]   // always 40; unbuilt: running false, metrics {}
+marble: { stages: { id, name, passCount }[]  // always 30
+          marbles: { id, position: {x,y,z}, stage: string | null }[]
+          lostCount: number }
+tour: { status: "idle"|"running"|"paused"|"finished", currentStop: number | null, log: TourLogEntry[] }
+goTo(id): boolean                 // E/M id → Inspect; T00–T73 → start the tour at that stop; false if unknown
+setTimeScale(x), resetAll()
+```
+
+All values are read live. `running` is "operating" as defined above. `name` is the current-language name if the
+item's strings file has a `name` key, else the catalog name. Systems feed the hook:
+
+* Tour system: `rt.tour.attach({ startAt(stop) })` once; it updates `rt.tour.status`, `currentStop`, `log`
+  (`{ stop, id, subject, start, end, operating }`, times in simulated seconds). `goTo("T05")` returns false until a tour is attached.
+* Marble machine: `rt.marble.attach({ marbles(), lostCount() })` once.
+
+## Strings (`core/strings.ts`, `src/strings/`) (R14)
+
+All text lives in `src/strings/`: `ui.ts`, plus one file per item named for its id (`E07.ts`, `M12.ts`). Each file
+exports `en` and `es` records of the same keys:
+
+```ts
+export const en = { name: "...", placard: "...", origin: "...", era: "..." };
+export const es = { name: "...", placard: "...", origin: "...", era: "..." };
+```
+
+Items must have `name` and `placard` (40–80 words in each language); exhibits also `origin` and `era`; other keys are free
+but must exist in both languages. `core/strings.test.ts` enforces this for every file present. Use
+`rt.strings.get(id, key)`, `rt.strings.ui(key)`, `rt.strings.itemName(id)`, `rt.strings.setLang("en"|"es")`,
+`rt.strings.changes` (re-render on change). A missing key throws. Setting the language also sets `rt.units.locale`.
+
+## Units (`core/units.ts`) (R13)
+
+`rt.units.format(valueSI, kind)` → e.g. `"50 cm"`, `"1.64 ft"`. Kinds: `length` (m), `speed` (m/s), `angularSpeed` (rad/s, shown
+in rpm), `torque` (N·m), `force` (N), `pressure` (Pa), `flow` (m³/s), `mass` (kg), `angle` (rad, shown in °), `time` (s),
+`frequency` (Hz). Also `convert(valueSI, kind)` → `{ value, unit }`, `toggle()`, `set(system)`, `system`, `changes`.
+Three significant digits; the unit steps (mm/cm/m, g/kg, Pa/kPa/MPa, s/min/h) by magnitude. Metrics are always SI.
+
+## Keyboard shortcuts (`core/shortcuts.ts`) (R11)
+
+Reserved keys (`RESERVED_SHORTCUTS`): `w a s d` (walk), `p` (screenshot), `f` (fps), `?` (help), `Escape`, and the tour keys
+`Space` (pause/resume), `ArrowLeft`/`ArrowRight` (previous/next stop), `1` `2` `4` (tour speed). The system that
+implements a reserved key attaches its handler once: `rt.shortcuts.bind("p", { down(e) {}, up(e) {} })`.
+
+Other keys: `rt.shortcuts.register({ key, descriptionKey, owner: "system", down, up })`; reserved or taken keys throw, and
+`owner: "exhibit"` always throws, because exhibits may not register global keys. `descriptionKey` is a key in `ui.ts`.
+`rt.shortcuts.list()` returns every key (`key`, `descriptionKey`, `reserved`) for the help overlay. Keys are
+normalised (letters lower case, `" "` → `"Space"`). Combinations with Ctrl/Meta/Alt are ignored, and so is typing in an
+input, textarea or select (except `Escape`).
+
+## UI layers (`core/ui-layers.ts`)
+
+`rt.ui.layer(name)` → `{ name, element, visible, setVisible(b) }`; the same layer for the same name, stacked in creation order
+above the canvas. A layer ignores the pointer; give interactive children `pointer-events: auto`. Use the layer name
+`captions` for tour captions.
+
+## Layout (`layout.ts`)
+
+* `CAMERA`: `fovDeg` 60, `arcMinDeg` 40, `radiusMin` 2.5, `radiusMax` 4, `clearance` 0.3, `eyeHeight` 1.7.
+* `MACHINE`: reserved cylinder at the origin, radius 5, height 12. `ROTUNDA.radius` 18 ≥ machine radius + 12.
+* `MEZZANINE`: railing radius 14, outer radius 18, height 5. `STAIRCASES`: two, `{ from, to, width, rise }`, in the wall sectors
+  between hall doorways. `DOOR`: 6 wide, 4.2 high.
+* `LOBBY` and `HALLS` (five, in exhibit order E01–E08, E09–E16, …): rectangles opening off the rotunda at 60° intervals,
+  with `angle`, `uMin`/`uMax` (distance along the hall axis from the origin), `halfWidth`, `floorPattern` (distinct per
+  space), `theme` and `titleKey`. `hallToWorld`, `worldToHall` and `insideHall` convert between hall and world coordinates.
+* `PLINTHS` (one per exhibit, in order; `plinthOf(id)`): world `x`, `z`; plinth `width` (across the hall), `depth`, `height`;
+  `sizeLimit.assembled` and `sizeLimit.exploded` as `{ width, height, depth }` above the plinth top (non-showpieces have
+  `exploded` equal to `assembled`); and `view`: the widest clear camera arc, `{ yaw, spanDeg, radiusMin, radiusMax }`, where
+  `yaw` is the world direction from the plinth to the camera. Exhibits must fit their size limit. E19 and E32 have 7 m and 6.5 m
+  for track and travel, E24 has 3 m for the 2.5× expansion, and showpieces have larger exploded boxes.
+* `VISITOR_START`: lobby, eye height, facing the rotunda. `footprint(plinth)` and `distanceToRect` are the geometry helpers
+  behind the clear-arc check.
+
+## Materials (`core/materials.ts`)
+
+`rt.materials.get("brass" | "steel" | "wood" | "glass")` returns one shared coloured PBR material per kind. Use these for every
+mesh; none renders in a default grey. `setMaps(kind, { map, roughnessMap, bumpMap, normalMap })` is how the generated
+textures plug in later.
+
+## Audio (`audio/engine.ts`) (R07)
+
+```ts
+rt.audio.impulse(position, { preset: "tick" | "clank" | "bell" | "chime", pitch = 1, gain = 1 });
+const loop = rt.audio.loop(source /* { position } e.g. an Object3D */, { preset: "whir" | "roll", rate = 1, gain = 1 });
+loop.update({ rate, gain }); loop.stop();
+rt.audio.setMuted(true);          // global mute
+```
+
+* Volume falls with distance from the listener (set each frame from the camera): gain × 1/(1+(d/3 m)²); sounds below 1% are not played.
+* At most `VOICE_LIMIT` (24) voices at once: further impulses are dropped, and a loop started past the limit is inert.
+* The `AudioContext` is created or resumed only on the first pointer, key or touch gesture (`unlockOnGesture`); before that
+  every call is a silent no-op, with no warnings.
+* In Node and tests use `NullBackend`: it makes no sound and records `events` (`impulse`, `loopStart`, `loopUpdate`, `loopStop`,
+  `master`, `unlock`). `createRuntime` uses it unless given `audioBackend`; the browser build passes `WebAudioBackend`.
+* Sounds are synthesized, no files. Impulse presets are `tick`, `clank`, `bell`, `chime`; loop presets are `whir`, `roll`.
+
+## Text textures (`core/text-texture.ts`)
+
+`createTextTexture(text, { width, height, fontSize, color, background, align, bold, padding, family })` draws wrapped text to a
+canvas and returns `{ texture, canvas, aspect, setText(text), dispose() }` for placards, signs, number plates and captions.
+`FONT_STACK` and `MONO_STACK` are system fonts; no font is downloaded. `wrapLines` is the pure wrap function.
+
+## Lights (`core/lights.ts`) (R16)
+
+The scene owns `LIGHT_BUDGET.spots` (8) spotlights from the start, of which the first `LIGHT_BUDGET.shadowSpots` (3) cast shadows
+(none at low quality). Each frame `rt.lights.update(camera.position)` moves them to the nearest plinths (`rt.lights.assigned`
+lists the ids). The count of lights and of shadow casters never changes while running, so shaders never recompile. **Exhibits
+never create lights.** Exhibit meshes should set `castShadow = true`, and plinths and floors `receiveShadow = true`.
+
+## Tests
+
+Co-located `*.test.ts` in `src/` and anything in `tests/**/*.test.ts` run under `vitest run`. Keep each test under its budget
+(a stage test under 30 s of wall time); fast-forward with `sim.run` or `sim.stepN`, never real time.
