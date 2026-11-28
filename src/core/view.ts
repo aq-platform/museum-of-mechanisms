@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, Frustum, Matrix4, PCFSoftShadowMap, PMREMGenerator, SRGBColorSpace, WebGLRenderer } from "three";
+import { ACESFilmicToneMapping, Frustum, Matrix4, PCFShadowMap, PMREMGenerator, SRGBColorSpace, WebGLRenderer } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MAX_FRAME_SECONDS } from "./sim";
 import type { Runtime } from "./runtime";
@@ -16,7 +16,7 @@ export function createView(rt: Runtime, parent: HTMLElement): View {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = q.shadows;
-  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
   parent.appendChild(renderer.domElement);
 
   // A procedural room gives metal and glass something to reflect. No image is loaded.
