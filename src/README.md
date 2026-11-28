@@ -18,7 +18,8 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `building/` | The museum building and the visitor: collision world, waypoint graph, walking body, generated textures, shell and fixtures, day and night. Pure parts run in Node. |
 | `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
 | `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
-| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`, `display.ts` adds the quality selector, fps counter and screenshot. Later tickets add the rest. |
+| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`, `display.ts` adds the quality selector, fps counter and screenshot, `interface.ts` (Inspect, minimap, directory board). Later tickets add the rest. |
+| `interface/` | Inspect camera and controls, the minimap, the directory board and the walk-to helper: see "Inspect, minimap and directory" below. |
 | `strings/` | `ui.ts` and one file per item. |
 | `lib/parts/` | Shared parts: involute gears, rods and pins, springs, chains, the live plot. |
 
@@ -291,6 +292,34 @@ the whole mezzanine (tested).
 **Free roam input** (`systems/player.ts`): `W A S D` walk (bound with `shortcuts.bind`), dragging the pointer turns the view,
 and a short press without a drag walks to the floor point under the pointer. The nearest mesh under the pointer must be a
 floor (`userData.walkable`); a click on a wall, an exhibit or glass does nothing. Any WASD key press ends a walk.
+
+## Inspect, minimap and directory (`interface/`, `systems/interface.ts`)
+
+Covers the visitor's way around: Inspect, R09 (minimap), R10 (directory board) and the list of the 70 items that R12 and R28
+can share. The system starts at order 20, after the exhibits and the marble machine have registered, and reads
+`rt.registry` live: `itemRows(rt)` (`interface/items.ts`) is the 70 items in catalog order with `name`, `summary` (the
+`summary` key of the item's strings file, null while it has none) and `status` (`running`, `paused`, `notOperating`). An item
+that has not been built is not operating and has no object anywhere; it appears as soon as it registers.
+
+* **Inspect** (`rt.mode.inspect(id)`, `?exhibit=`, `?stage=`, `goTo`). The camera takes its view of the item when the mode
+  starts (no flight through the building) and orbits it: drag, the wheel, or the buttons of the bottom toolbar (all native
+  buttons, so the keyboard reaches them). An exhibit is orbited only inside its plinth's clear arc (`Plinth.view`: arc, distance
+  range) with the camera at most 0.3 m below the ceiling, so it never meets a wall or a neighbour (`interface/focus.ts`, tested
+  for all 40). A stage is orbited around its bounding sphere from the registry, kept outside the machine and inside the
+  mezzanine railing; a stage not built yet is looked at as the whole machine. An exhibit shows its own panel (docked); a
+  stage shows a card with its placard, pass count and status. `Escape` (bound here) returns to Free roam from Inspect and from
+  the tour, and the visitor lands where the camera was.
+* **Minimap** (`interface/minimap.ts`). The building outline, 40 exhibit markers at their plinths, 30 stage markers and the
+  visitor (position and facing). Every marker is a button whose colour follows its status; activating it calls the walker.
+  Stage markers sit where the visitor will stand: `stageStation(id)` (`interface/stations.ts`), 30 floor stations round the
+  machine, two rings between the machine and the railing. The map hides during the tour.
+* **Walking** (`interface/walk.ts`). `createWalker(rt).go(id)` walks to an exhibit (`visitor.walkToExhibit`) or a stage
+  station (`visitor.walkTo`, facing the stage). From Inspect or the tour it first switches to Free roam and starts the walk on
+  the first frame the visitor is standing.
+* **Directory board** (`interface/directory.ts`, plan in `layout.ts` `DIRECTORY_BOARD`). A board on the lobby's left wall,
+  ahead of the start position, drawn from the registry (status colour and glyph for each of the 70 items; redrawn only when a
+  status or the language changes). Within `panelRange` of it in Free roam the directory panel opens: every item with its
+  summary, status and a Walk there button. The tour can frame the board from `DIRECTORY_BOARD`; the panel is hidden during the tour.
 
 ## Part library (`lib/parts/`)
 
