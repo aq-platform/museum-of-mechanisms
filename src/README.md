@@ -15,13 +15,9 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `layout.ts` | Plan of the building: halls, plinths, size limits, rotunda, mezzanine, stairs, camera numbers. |
 | `core/` | Simulation, registry, rng, params, mode, units, strings, shortcuts, UI layers, materials, generated textures, lights, text textures, hook, boot. |
 | `audio/` | `AudioEngine`, the WebAudio backend and the recording null backend. |
-<<<<<<< HEAD
-| `systems/` | One module per system. `exhibits.ts` builds the exhibits; later tickets add more. |
-| `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
-=======
 | `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
-| `systems/` | One module per system: `marble.ts` builds the machine from `marble/stages/*/index.ts`. Later tickets add the rest. |
->>>>>>> refs/remotes/central/main
+| `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
+| `systems/` | One module per system: `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. Later tickets add the rest. |
 | `strings/` | `ui.ts` and one file per item. |
 
 ## Boot and systems (`core/boot.ts`)
