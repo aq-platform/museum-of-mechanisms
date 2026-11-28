@@ -12,6 +12,7 @@ export const en = {
   "status.running": "Running",
   "status.paused": "Paused",
   "status.notOperating": "Not operating",
+  "marble.passes": "Marbles passed",
   "shortcut.forward": "Walk forward",
   "shortcut.left": "Walk left",
   "shortcut.back": "Walk backward",
@@ -26,9 +27,19 @@ export const en = {
   "shortcut.tourSpeed1": "Tour speed 1×",
   "shortcut.tourSpeed2": "Tour speed 2×",
   "shortcut.tourSpeed4": "Tour speed 4×",
+<<<<<<< HEAD
   "daynight.toggle": "Switch between day and night lighting",
   "daynight.day": "Day",
   "daynight.night": "Night",
+=======
+  "panel.play": "Play",
+  "panel.pause": "Pause",
+  "panel.speed": "Speed",
+  "panel.reset": "Reset",
+  "panel.cutaway": "Cutaway",
+  "placard.origin": "Origin",
+  "placard.era": "Era",
+>>>>>>> refs/remotes/central/main
 } as const satisfies Record<string, string>;
 
 export const es: Record<keyof typeof en, string> = {
@@ -45,6 +56,7 @@ export const es: Record<keyof typeof en, string> = {
   "status.running": "En marcha",
   "status.paused": "En pausa",
   "status.notOperating": "Fuera de servicio",
+  "marble.passes": "Canicas que han pasado",
   "shortcut.forward": "Avanzar",
   "shortcut.left": "Ir a la izquierda",
   "shortcut.back": "Retroceder",
@@ -59,7 +71,17 @@ export const es: Record<keyof typeof en, string> = {
   "shortcut.tourSpeed1": "Velocidad de la visita 1×",
   "shortcut.tourSpeed2": "Velocidad de la visita 2×",
   "shortcut.tourSpeed4": "Velocidad de la visita 4×",
+<<<<<<< HEAD
   "daynight.toggle": "Cambiar entre iluminación de día y de noche",
   "daynight.day": "Día",
   "daynight.night": "Noche",
+=======
+  "panel.play": "Reproducir",
+  "panel.pause": "Pausar",
+  "panel.speed": "Velocidad",
+  "panel.reset": "Reiniciar",
+  "panel.cutaway": "Corte transversal",
+  "placard.origin": "Origen",
+  "placard.era": "Época",
+>>>>>>> refs/remotes/central/main
 };

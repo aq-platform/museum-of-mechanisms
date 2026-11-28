@@ -65,6 +65,17 @@ describe("AudioEngine", () => {
     expect(impulses(backend)).toHaveLength(1);
   });
 
+  it("silences loops while muted and restores them afterwards", () => {
+    const { backend, audio } = setup();
+    const loop = audio.loop({ position: at(0) }, { preset: "whir" });
+    audio.setMuted(true);
+    loop.update({ rate: 2 });
+    audio.setMuted(false);
+    loop.update({ rate: 2 });
+    const gains = backend.events.filter((e) => e.type === "loopUpdate").map((e) => (e as Extract<AudioEvent, { type: "loopUpdate" }>).params.gain);
+    expect(gains).toEqual([0, 1]);
+  });
+
   it("runs loops that follow their source, change rate, and stop", () => {
     const { backend, audio } = setup();
     const source = { position: at(0) };
