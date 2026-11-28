@@ -252,3 +252,14 @@ describe("off-screen throttling (R23)", () => {
     expect(a.value).toBe(b.value);
   });
 });
+
+describe("afterStep", () => {
+  it("fires once per fixed step, after the mechanisms have stepped", () => {
+    const { sim, registry } = make();
+    const order: string[] = [];
+    registry.register({ id: "E01", step: () => order.push("step") });
+    sim.afterStep.on((dt) => order.push(`after ${dt === FIXED_DT ? "dt" : "?"}`));
+    sim.stepN(2);
+    expect(order).toEqual(["step", "after dt", "step", "after dt"]);
+  });
+});

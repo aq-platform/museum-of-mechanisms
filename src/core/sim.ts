@@ -31,6 +31,8 @@ export class Simulation {
   private frames = 0;
   /** Emitted at the end of `resetAll`, after the registry and rng have been reset. */
   readonly resets = new Emitter<void>();
+  /** Emitted after every mechanism has stepped and the step counter has advanced, with the fixed dt. The marble machine's physics world steps here. */
+  readonly afterStep = new Emitter<number>();
 
   constructor(
     readonly registry: Registry,
@@ -61,6 +63,7 @@ export class Simulation {
     for (let i = 0; i < n; i++) {
       this.registry.stepAll(FIXED_DT);
       this.steps++;
+      this.afterStep.emit(FIXED_DT);
     }
   }
 
