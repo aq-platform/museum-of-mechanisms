@@ -32,6 +32,10 @@ export const en = {
   "panel.speed": "Speed",
   "panel.reset": "Reset",
   "panel.cutaway": "Cutaway",
+  "panel.exploded": "Exploded view",
+  "panel.howItWorks": "How it works",
+  "panel.stopHowItWorks": "Stop",
+  "panel.step": "Step",
   "placard.origin": "Origin",
   "placard.era": "Era",
 } as const satisfies Record<string, string>;
@@ -70,6 +74,10 @@ export const es: Record<keyof typeof en, string> = {
   "panel.speed": "Velocidad",
   "panel.reset": "Reiniciar",
   "panel.cutaway": "Corte transversal",
+  "panel.exploded": "Vista despiezada",
+  "panel.howItWorks": "Cómo funciona",
+  "panel.stopHowItWorks": "Detener",
+  "panel.step": "Paso",
   "placard.origin": "Origen",
   "placard.era": "Época",
 };
