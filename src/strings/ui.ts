@@ -27,6 +27,13 @@ export const en = {
   "shortcut.tourSpeed1": "Tour speed 1×",
   "shortcut.tourSpeed2": "Tour speed 2×",
   "shortcut.tourSpeed4": "Tour speed 4×",
+  "panel.play": "Play",
+  "panel.pause": "Pause",
+  "panel.speed": "Speed",
+  "panel.reset": "Reset",
+  "panel.cutaway": "Cutaway",
+  "placard.origin": "Origin",
+  "placard.era": "Era",
 } as const satisfies Record<string, string>;
 
 export const es: Record<keyof typeof en, string> = {
@@ -58,4 +65,11 @@ export const es: Record<keyof typeof en, string> = {
   "shortcut.tourSpeed1": "Velocidad de la visita 1×",
   "shortcut.tourSpeed2": "Velocidad de la visita 2×",
   "shortcut.tourSpeed4": "Velocidad de la visita 4×",
+  "panel.play": "Reproducir",
+  "panel.pause": "Pausar",
+  "panel.speed": "Velocidad",
+  "panel.reset": "Reiniciar",
+  "panel.cutaway": "Corte transversal",
+  "placard.origin": "Origen",
+  "placard.era": "Época",
 };
