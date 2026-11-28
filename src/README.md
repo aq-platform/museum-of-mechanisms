@@ -15,7 +15,8 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `layout.ts` | Plan of the building: halls, plinths, size limits, rotunda, mezzanine, stairs, camera numbers. |
 | `core/` | Simulation, registry, rng, params, mode, units, strings, shortcuts, UI layers, materials, lights, text textures, hook, boot. |
 | `audio/` | `AudioEngine`, the WebAudio backend and the recording null backend. |
-| `systems/` | One module per system. Empty until later tickets add to it. |
+| `systems/` | One module per system. `exhibits.ts` builds the exhibits; later tickets add more. |
+| `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
 | `strings/` | `ui.ts` and one file per item. |
 
 ## Boot and systems (`core/boot.ts`)
