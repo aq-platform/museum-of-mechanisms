@@ -113,6 +113,29 @@ it.each([[false, false], [true, false], [false, true], [true, true]])("walks 50 
   } finally { world.free(); }
 });
 
+it("restarts a marble stopped behind the inlet gate without trapping it at the rail bend", async () => {
+  const h = await isolated();
+  try {
+    const gate = h.rt.scene.getObjectByName("M15 inlet gate")!;
+    // Marble 9 in the M09 circuit settled here after hitting the closed gate.
+    // Start at rest to check that lowering the gate needs no following marble.
+    const body = createMarbleBody(h.rapier, h.machine.physics, { x: gate.position.x + 0.02, y: 4.775, z: -0.375 });
+    h.marbles.push({ id: 9, body, entered: 0, steps: new Set() });
+    let exited = false;
+    for (let tick = 0; tick < 120 * stageLayout("M15").budget; tick++) {
+      h.rt.sim.stepN(1);
+      if (body.translation().x < stage.exit.position.x) {
+        const v = body.linvel();
+        expect(Math.hypot(v.x, v.z)).toBeGreaterThanOrEqual(0.3);
+        expect(Math.hypot(v.x, v.z)).toBeLessThanOrEqual(0.8);
+        exited = true;
+        break;
+      }
+    }
+    expect(exited, JSON.stringify({ at: body.translation(), v: body.linvel() })).toBe(true);
+  } finally { h.machine.physics.free(); }
+});
+
 it("conforms to M15 ports, bilingual placards, synthesized motion sound, shadows and materials (R01, R07, R14, R16, R17, R28, R10)", async () => {
   expect(() => validateStages([stage])).not.toThrow();
   expect(stage.entry).toEqual(stageLayout("M15").entry);
@@ -150,6 +173,28 @@ it("conforms to M15 ports, bilingual placards, synthesized motion sound, shadows
     h.marbles.length = 0;
     h.rt.resetAll();
     expect(h.instance.metrics?.()["activePlates"]).toBe(0);
+  } finally { h.machine.physics.free(); }
+});
+
+it("replays the inlet release after Reset all during a clearing stroke", async () => {
+  const h = await isolated();
+  const run = () => {
+    const body = createMarbleBody(h.rapier, h.machine.physics, { x: -2.58, y: 4.775, z: -0.375 });
+    h.marbles.push({ id: 9, body, entered: 0, steps: new Set() });
+    const samples = [];
+    for (let tick = 0; tick < 36; tick++) {
+      h.rt.sim.stepN(1);
+      samples.push({ at: body.translation(), v: body.linvel() });
+    }
+    return samples;
+  };
+  try {
+    const first = run();
+    // The gate starts clearing after 0.2 s and is still moving at this reset.
+    expect(first.at(-1)!.at.x).toBeLessThan(first[0]!.at.x - 0.001);
+    h.marbles.length = 0;
+    h.rt.resetAll();
+    expect(run()).toEqual(first);
   } finally { h.machine.physics.free(); }
 });
 

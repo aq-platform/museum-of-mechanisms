@@ -7,6 +7,8 @@ import type { StageDefinition, Vec3Like } from "../../types";
 
 const plan = stageLayout("M15");
 const Z = -0.375;
+const INLET_GATE_X = -2.6;
+const INLET_CLEAR_SECONDS = 0.35;
 // Four 260 mm strokes offset the 30 mm inlet and 10 mm outlet drops: net rise = 1 m.
 const RISE = 0.26;
 const SETTLE = 0.12;
@@ -46,10 +48,13 @@ export const stage: StageDefinition = {
     // Different permitted entry speeds can bring the next marble to the foot
     // before the first plate has returned. Hold it on the inlet rail until then.
     const inletGate = new Mesh(new BoxGeometry(0.006, 0.05, 0.07), rt.materials.get("steel"));
-    inletGate.position.set(-2.6, 4.70, Z);
+    inletGate.name = "M15 inlet gate";
+    inletGate.position.set(INLET_GATE_X, 4.70, Z);
     inletGate.castShadow = true;
     root.add(inletGate);
     let inletBody: RAPIER.RigidBody;
+    let inletStall = 0;
+    let inletSweep = -1;
     root.add(railMesh(entryPath, rt.materials.get("steel")), railMesh(exitPath, rt.materials.get("steel")));
     const guardPaths = [entryPath, [{ x: -2.94, y: 5.81, z: Z }, ...exitPath]];
     const guards = guardPaths.flatMap((path, pathIndex) =>
@@ -140,7 +145,7 @@ export const stage: StageDefinition = {
     sync();
     return {
       build(world) {
-        inletBody = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(-2.6, 4.70, Z));
+        inletBody = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(INLET_GATE_X, 4.70, Z));
         world.createCollider(rapier.ColliderDesc.cuboid(0.003, 0.025, 0.035)
           .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), inletBody);
         addRail(rapier, world, entryPath);
@@ -167,6 +172,8 @@ export const stage: StageDefinition = {
       },
       reset() {
         for (const p of plates) p.elapsed = -1;
+        inletStall = 0;
+        inletSweep = -1;
       },
       step(dt) {
         for (const p of plates) {
@@ -183,7 +190,28 @@ export const stage: StageDefinition = {
           }
           pose(p).forEach((at, i) => p.bodies[i]!.setNextKinematicTranslation(at));
         }
-        inletBody.setNextKinematicTranslation({ x: -2.6, y: plates[0]!.elapsed < 0 ? 4.70 : 4.79, z: Z });
+        const ready = plates[0]!.elapsed < 0;
+        if (inletSweep < 0) {
+          // A queued marble can settle between the rod ends at the inlet bend.
+          // Once the first plate is ready, the gate slides behind that stalled
+          // marble and sweeps it onto the plate through physical contact.
+          const stalled = ready && ctx.marbles().some(({ body }) => {
+            const at = body.translation();
+            const v = body.linvel();
+            return Math.abs(at.x + 2.58) < 0.012 && Math.abs(at.y - 4.775) < 0.015
+              && Math.abs(at.z - Z) < 0.02 && Math.hypot(v.x, v.y, v.z) < 0.02;
+          });
+          inletStall = stalled ? inletStall + dt : 0;
+          if (inletStall >= 0.2) { inletSweep = 0; inletStall = 0; }
+        }
+        if (inletSweep >= 0) {
+          inletSweep = Math.min(INLET_CLEAR_SECONDS, inletSweep + dt);
+          const t = inletSweep / INLET_CLEAR_SECONDS;
+          inletBody.setNextKinematicTranslation({ x: -2.55 - 0.065 * t, y: 4.79, z: Z });
+          if (t === 1) inletSweep = -1;
+        } else {
+          inletBody.setNextKinematicTranslation({ x: INLET_GATE_X, y: ready ? 4.70 : 4.79, z: Z });
+        }
       },
       sync,
       metrics: () => ({ rise: plan.exit.position.y - plan.entry.position.y, activePlates: plates.filter((p) => p.elapsed >= 0).length }),
