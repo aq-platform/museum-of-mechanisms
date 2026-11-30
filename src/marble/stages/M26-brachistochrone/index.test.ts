@@ -198,14 +198,17 @@ describe("M26 Brachistochrone race", () => {
   });
 
   it("passes at least 50 marbles under the worst-case arrival, none lost or stuck, the cycloid winning every race, within the budget", async () => {
+    const started = performance.now();
     const h = await machine();
     let passes = 0;
     let pairs = 0;
     let cycloidWins = 0;
     const transit: number[] = [];
-    // The dispenser holds eleven marbles: each batch runs until ten have passed, then the machine is reset.
+    // Drain all eleven marbles, including the unpaired last arrival, before resetting each batch.
     for (let batch = 0; batch < 8 && passes < 50; batch++) {
-      for (let t = 0; t < 50 && h.machine.passCount("M26") < 10; t++) h.rt.sim.run(1);
+      const supplied = h.machine.marbles().length;
+      for (let t = 0; t < 60 && h.machine.passCount("M26") < supplied; t++) h.rt.sim.run(1);
+      expect(h.machine.passCount("M26"), `batch ${batch}: every supplied marble exits`).toBe(supplied);
       const stats = h.machine.stats();
       expect(stats.lost, `batch ${batch}: lost`).toEqual([]);
       expect(stats.stuckEvents, `batch ${batch}: stuck`).toEqual([]);
@@ -222,6 +225,8 @@ describe("M26 Brachistochrone race", () => {
         if (e.stage === "M30") entered.set(e.marble, e.time);
         if (e.stage === "M26" && entered.has(e.marble)) transit.push(e.time - (entered.get(e.marble) as number));
       }
+      const exited = h.machine.passes().filter((e) => e.stage === "M26").map((e) => e.marble);
+      expect(new Set(exited).size, `batch ${batch}: distinct marbles exit`).toBe(supplied);
       h.rt.resetAll();
     }
     expect(passes).toBeGreaterThanOrEqual(50);
@@ -231,6 +236,7 @@ describe("M26 Brachistochrone race", () => {
     expect(transit.length).toBeGreaterThanOrEqual(50);
     expect(Math.max(...transit)).toBeLessThanOrEqual(layout.worstCase);
     expect(Math.min(...transit)).toBeGreaterThan(0);
+    expect(performance.now() - started).toBeLessThan(30_000);
   });
 
   it("races the same way again after Reset all (R22)", async () => {
