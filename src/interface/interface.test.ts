@@ -11,8 +11,8 @@ import { stageStation, stationOf } from "./stations";
 
 const stringModules = import.meta.glob("../strings/*.ts", { eager: true });
 
-function runtime(): Runtime {
-  return createRuntime({ search: "", stringModules, uiRoot: document.createElement("div") });
+function runtime(modules = stringModules): Runtime {
+  return createRuntime({ search: "", stringModules: modules, uiRoot: document.createElement("div") });
 }
 
 beforeEach(() => {
@@ -31,10 +31,16 @@ describe("itemRows: the registry-driven listing", () => {
     expect(rows.filter((r) => r.kind === "exhibit")).toHaveLength(EXHIBITS.length);
     expect(rows.filter((r) => r.kind === "stage")).toHaveLength(STAGES.length);
     expect(rows.every((r) => r.status === "notOperating")).toBe(true);
-    // A stage with no strings file has no summary and shows its catalog name.
-    const bare = STAGES.find((stage) => !(`../strings/${stage.id}.ts` in stringModules));
-    expect(bare).toBeDefined();
-    expect(itemRow(rt, bare!.id)).toMatchObject({ name: bare!.name, summary: null });
+  });
+
+  it("uses the catalog name and no summary when a stage has no strings", () => {
+    const bare = STAGES[0]!;
+    const modules = Object.fromEntries(
+      Object.entries(stringModules).filter(([path]) => path !== `../strings/${bare.id}.ts`),
+    );
+    const rt = runtime(modules);
+    expect(rt.strings.ids()).not.toContain(bare.id);
+    expect(itemRow(rt, bare.id)).toMatchObject({ name: bare.name, summary: null });
   });
 
   it("shows an item as running when it is registered, paused when paused, not operating when it throws", () => {
