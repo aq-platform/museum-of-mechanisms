@@ -34,16 +34,37 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # Pull requests and the merge queue check that the built app boots clean in Chromium (about a minute);
-      # main runs every exhibit and stage in all three browsers for the spec's screenshot evidence.
-      - if: github.event_name != 'push'
-        run: npx playwright install --with-deps chromium && npx playwright test --project=chromium --grep "loads clean|hook shape"
-      - if: github.event_name == 'push'
-        run: npx playwright install --with-deps chromium firefox webkit && npx playwright test
+      # Keep the required app-boot check identical on main, pull requests and the merge queue.
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=chromium --grep "loads clean|hook shape"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: browser-smoke
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+  browser-screenshots:
+    name: browser-screenshots
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Preserve main's full three-browser suite and screenshot evidence separately from the boot gate.
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-screenshots
           path: |
             playwright-report/
             test-results/
