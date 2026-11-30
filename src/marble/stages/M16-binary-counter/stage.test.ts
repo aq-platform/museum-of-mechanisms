@@ -13,6 +13,7 @@ import { layout, path } from "./track";
 const modules = { ...fillerStrings(), "../strings/M16.ts": strings };
 function arrivalRig(): StageDefinition[] {
   const feed = fillerStage("M30", { entry: { position: { x: -1.8, y: 5.8, z: -0.375 }, heading: Math.PI }, exit: stage.entry });
+  const magazine = { min: { x: -3.1, y: 5.65, z: -0.475 }, max: { x: -1.7, y: 5.95, z: -0.275 } };
   const collector = { min: { x: -4.3, y: 5, z: -0.02 }, max: { x: -4, y: 5.3, z: 1.3 } };
   const seated = fillerStage("M13");
   return [
@@ -28,7 +29,7 @@ function arrivalRig(): StageDefinition[] {
         }, step() {},
       }; },
     },
-    { ...feed, volumes: [...feed.volumes, collector], holdZones: [...feed.holdZones!, collector],
+    { ...feed, volumes: [magazine, collector], holdZones: [magazine, collector],
       create(ctx) { const instance = feed.create(ctx); return {
         build: (world) => instance.build(world), reset: () => instance.reset?.(),
         // The test feeder opens its magazine pins every two seconds, matching M16's layout arrival.
@@ -69,10 +70,19 @@ describe("M16 binary counter", () => {
   it("passes 55 arrivals at the worst-case spacing, counts modulo eight, resets and repeats deterministically in under 30 seconds", async () => {
     const start = performance.now();
     const h = await createHeadlessMachine({ stages: arrivalRig(), strings: modules, search: "?seed=16" });
+    const display = h.rt.scene.getObjectByName("M16-count-display")!;
+    const digits = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc"];
+    const expectDisplay = (count: number) => {
+      const visible = display.children.filter((part) => part.name.startsWith("segment-") && part.visible)
+        .map((part) => part.name.slice("segment-".length)).sort().join("");
+      expect(visible).toBe(digits[count % 8]);
+    };
     const histories: unknown[] = [];
     let total = 0;
     for (let run = 0; run < 5; run++) {
       if (run) h.rt.resetAll();
+      expect(h.rt.registry.metrics("M16").count).toBe(0);
+      expectDisplay(0);
       const entries = new Map<number, number>();
       const lastX = new Map<number, number>();
       const transits: number[] = [];
@@ -90,6 +100,7 @@ describe("M16 binary counter", () => {
           expect(count).toBe(checked + 1);
           expect(metrics.count).toBe(count % 8);
           expect(metrics.bits).toEqual([count & 1, (count >> 1) & 1, (count >> 2) & 1]);
+          expectDisplay(count);
           checked = count;
         }
       }

@@ -42,6 +42,7 @@ export const stage: StageDefinition = {
     });
     // A glass-covered decimal window, made from seven brass segments.
     const display = new Group();
+    display.name = "M16-count-display";
     display.position.set(-4.4, 5.55, -0.22);
     const bars = Object.fromEntries([
       ["a", 0, 0.12], ["b", 0.06, 0.06], ["c", 0.06, -0.06], ["d", 0, -0.12],
@@ -49,6 +50,7 @@ export const stage: StageDefinition = {
     ].map(([key, z, y]) => {
       const horizontal = key === "a" || key === "d" || key === "g";
       const bar = mesh(0.01, horizontal ? 0.016 : 0.09, horizontal ? 0.1 : 0.016, "brass");
+      bar.name = `segment-${key}`;
       bar.position.set(0, Number(y), Number(z));
       display.add(bar);
       return [key, bar];
