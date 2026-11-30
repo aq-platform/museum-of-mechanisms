@@ -129,13 +129,13 @@ it("passes 50 seeded worst-pattern arrivals, in continuous loop contact, within 
   }
 });
 
-it("holds an early follower at the inlet until the pusher returns, then passes both marbles", async () => {
+it("passes close followers while earlier pushers are driving or returning", async () => {
   const h = await rig(true);
   const active = new Map<RigidBody, Tracker>();
   let passed = 0;
   try {
     for (let tick = 0; tick < 10 / FIXED_DT; tick++) {
-      if (tick === 0 || tick === 180) {
+      if (tick === 0 || tick === 180 || tick === 210) {
         const ball = h.source(0.55);
         const upstream = stageLayout("M04");
         active.set(ball, new Tracker([
@@ -157,7 +157,7 @@ it("holds an early follower at the inlet until the pusher returns, then passes b
         }
       }
     }
-    expect(passed).toBe(2);
+    expect(passed).toBe(3);
     expect(active.size).toBe(0);
   } finally {
     h.world.free();
@@ -199,7 +199,7 @@ it("conforms to M05 ports, bilingual placards and summaries, sound, shadows and 
     const ball = h.source(0.55);
     for (let i = 0; i < 30; i++) h.step();
     h.instance.sync?.();
-    const moving = h.root.children.at(-1)!;
+    const moving = h.root.getObjectByName("M05 pusher 1")!;
     const before = moving.position.clone();
     for (let i = 0; i < 30; i++) h.step();
     h.instance.sync?.();
