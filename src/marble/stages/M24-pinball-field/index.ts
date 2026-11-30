@@ -1,5 +1,5 @@
 import type * as RAPIER from "@dimforge/rapier3d-deterministic-compat";
-import { BoxGeometry, CylinderGeometry, Quaternion, Vector3 } from "three";
+import { BoxGeometry, CylinderGeometry, Matrix4, Quaternion, Vector3 } from "three";
 import { SURFACE } from "../../constants";
 import { stageLayout } from "../../layout";
 import { addRail, railMesh } from "../../rail";
@@ -18,6 +18,7 @@ const feed = Array.from({ length: 11 }, (_, i) => {
   const d = i * 0.02;
   return { x: -0.375, y: 4.6 - 2 * d * d, z: -3 - d };
 });
+const drainFloor = (x: number, z: number): number => 3.6835 - 0.08 * x + 0.25 * (z + 4.125);
 const drain = [{ x: -0.26, y: 3.7, z: -4.125 }, layout.exit.position];
 
 /** M24; section 5, R01, R07, R10, R14, R16, R17, R28, R30. */
@@ -45,25 +46,24 @@ export const stage: StageDefinition = {
     box("glass playfield cover", point(-0.73, -3.72, 0.028), new Vector3(0.64, 0.004, 0.32), rotation, "glass");
     const wall = (a: Vector3, b: Vector3) => {
       const d = b.clone().sub(a);
-      const q = new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), d.clone().normalize());
+      const along = d.clone().normalize();
+      const across = along.clone().cross(new Vector3(0, 1, 0)).normalize();
+      const up = across.clone().cross(along);
+      const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(along, up, across));
       box("glass guide", a.clone().add(b).multiplyScalar(0.5), new Vector3(d.length() / 2, 0.07, 0.012), q, "glass");
     };
     wall(point(-1.35, -3.1, 0.05), point(-1.35, -3.92, 0.05));
     wall(point(-1.35, -3.11, 0.04), point(-0.45, -3.11, 0.04));
     wall(point(-0.30, -3.11, 0.04), point(-0.13, -3.11, 0.04));
     wall(point(-0.13, -3.1, 0.05), point(-0.13, -4.02, 0.05));
-    box("sloping drain trough", new Vector3(-0.8, 3.7342, -4.07), new Vector3(0.55, 0.012, 0.21),
-      new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -0.08), "wood");
-    wall(new Vector3(-1.35, 3.83, -4.22), new Vector3(-0.26, 3.764, -4.15));
-    wall(new Vector3(-0.26, 3.74, -4.15), new Vector3(-0.015, 3.74, -4.15));
-
-    wall(new Vector3(-1.35, 3.83, -3.87), new Vector3(-0.65, 3.788, -3.87));
-    wall(new Vector3(-0.65, 3.788, -3.87), new Vector3(-0.26, 3.764, -4.10));
-    box("drain inlet floor", new Vector3(-0.19, 3.686, -3.97), new Vector3(0.061, 0.002, 0.11), new Quaternion(), "steel");
-    // Close the opening between the funnel and the straight drain guide.
-    wall(new Vector3(-0.26, 3.764, -4.10), new Vector3(-0.13, 3.74, -4.10));
-    wall(point(-0.13, -4.02, 0.05), new Vector3(-0.13, 3.74, -4.10));
-    wall(new Vector3(-0.13, 3.74, -4.10), new Vector3(-0.015, 3.74, -4.10));
+    // A continuous floor slopes both toward the drain and toward its exit.
+    // Keeping the guides upright avoids a twisted end cap across the rail.
+    const troughNormal = new Vector3(0.08, 1, -0.25).normalize();
+    box("sloping drain trough", new Vector3(-0.7, drainFloor(-0.7, -4.06), -4.06).addScaledVector(troughNormal, -0.012),
+      new Vector3(0.65, 0.012, 0.23), new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), troughNormal), "wood");
+    wall(new Vector3(-1.35, 3.84, -4.155), new Vector3(-0.015, 3.74, -4.155));
+    wall(new Vector3(-0.10, 3.85, -3.86), new Vector3(-0.10, 3.74, -4.095));
+    wall(new Vector3(-0.10, 3.74, -4.095), new Vector3(-0.015, 3.74, -4.095));
     root.add(railMesh(feed, rt.materials.get("steel")), railMesh(drain, rt.materials.get("steel")));
     const bumperMeshes = bumpers.map(([x, z], i) => {
       const mesh = rt.materials.mesh(new CylinderGeometry(0.065, 0.065, 0.08, 24), "brass");
@@ -88,7 +88,7 @@ export const stage: StageDefinition = {
     const rollers = [-0.18, -0.075].map((x) => {
       const mesh = rt.materials.mesh(new CylinderGeometry(0.045, 0.045, 0.06, 24), "brass");
       mesh.name = "drain governor roller";
-      mesh.position.set(x, 3.7565, -4.125);
+      mesh.position.set(x, drainFloor(x, -4.125) + 0.0125 + 0.0565, -4.125);
       mesh.rotation.x = Math.PI / 2;
       mesh.castShadow = true;
       root.add(mesh);

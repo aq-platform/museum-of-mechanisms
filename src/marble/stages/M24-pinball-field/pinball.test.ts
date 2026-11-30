@@ -43,12 +43,15 @@ async function harness() {
 }
 
 describe("M24 Pinball field", () => {
-  it("keeps an off-centre drain arrival supported and guides it onto the exit rail", async () => {
+  it.each([
+    { z: -4.125, y: 3.72, vx: 0.25, vz: 0.35 },
+    { z: -3.97, y: 3.75, vx: 0.55, vz: -0.1 },
+  ])("keeps an off-centre drain arrival supported at z=$z and guides it onto the exit rail", async ({ z, y, vx, vz }) => {
     const h = await harness();
     const world = h.freshWorld();
-    const start = { x: -0.23, y: 3.72, z: -4.125 };
+    const start = { x: -0.23, y, z };
     const body = createMarbleBody(h.rapier, world, start);
-    body.setLinvel({ x: 0.25, y: 0, z: 0.35 }, true);
+    body.setLinvel({ x: vx, y: 0, z: vz }, true);
     h.marbles.push({ id: 0, body });
     const tracker = new Tracker([{ ...stage, holdZones: [] }], [start]);
     try {
@@ -60,7 +63,7 @@ describe("M24 Pinball field", () => {
         if (tracker.passCount(stage.id) > 0) break;
         expect(stage.volumes.some(v => inBox(position, v)), JSON.stringify(position)).toBe(true);
       }
-      expect(tracker.passCount(stage.id)).toBe(1);
+      expect(tracker.passCount(stage.id), JSON.stringify(body.translation())).toBe(1);
       expect(tracker.lostCount()).toBe(0);
       expect(tracker.stuckEvents()).toEqual([]);
       expect(tracker.portViolations()).toEqual([]);
