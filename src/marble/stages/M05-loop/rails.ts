@@ -27,7 +27,7 @@ export function railGeometries(): BufferGeometry[] {
     });
     const vertices: number[] = [];
     const indices: number[] = [];
-    const sides = 16;
+    const sides = 8;
     centres.forEach((centre, i) => {
       const tangent = centres[Math.min(i + 1, centres.length - 1)]!.clone().sub(centres[Math.max(0, i - 1)]!).normalize();
       const u = frames[i]!.up.clone().addScaledVector(tangent, -frames[i]!.up.dot(tangent)).normalize();

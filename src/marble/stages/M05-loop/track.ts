@@ -70,19 +70,23 @@ export function along(distance: number): { position: Vector3; rotation: Quaterni
 
 /** A sensor measurement, used to keep the physical lug behind its marble. */
 export function project(p: Vec3Like): { distance: number; offset: number; direction: Vector3; segment: number } {
-  const point = vector(p);
   let best = Infinity;
   let result = { distance: 0, offset: 0, direction: SEGMENTS[0]!.direction, segment: 0 };
   let offset = 0;
-  SEGMENTS.forEach((s, i) => {
-    const run = point.clone().sub(s.a).dot(s.direction);
+  for (let i = 0; i < SEGMENTS.length; i++) {
+    const s = SEGMENTS[i]!;
+    const x = p.x - s.a.x;
+    const y = p.y - s.a.y;
+    const z = p.z - s.a.z;
+    const run = x * s.direction.x + y * s.direction.y + z * s.direction.z;
     const clamped = Math.max(i === 0 ? -0.1 : 0, Math.min(i === SEGMENTS.length - 1 ? s.length + 0.1 : s.length, run));
-    const distance = s.a.clone().addScaledVector(s.direction, clamped).distanceTo(point);
-    if (distance < best) {
-      best = distance;
-      result = { distance: offset + clamped, offset: distance, direction: s.direction, segment: i };
+    const distanceSquared = (x - s.direction.x * clamped) ** 2
+      + (y - s.direction.y * clamped) ** 2 + (z - s.direction.z * clamped) ** 2;
+    if (distanceSquared < best) {
+      best = distanceSquared;
+      result = { distance: offset + clamped, offset: Math.sqrt(distanceSquared), direction: s.direction, segment: i };
     }
     offset += s.length;
-  });
+  }
   return result;
 }

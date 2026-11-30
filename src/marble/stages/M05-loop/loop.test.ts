@@ -15,9 +15,10 @@ import { Tracker, inBox } from "../../tracker";
 import { validateStages } from "../../validate";
 import { stage } from "./index";
 import { LOOP_FIRST, LOOP_LAST, project } from "./track";
+import { fillerStage } from "../../../../tests/fixtures/filler";
 
 /** An isolated headless stage rig. Only the test creates/removes marbles, at its source and sink ports. */
-async function rig() {
+async function rig(feed = false) {
   const backend = new NullBackend();
   const rt = createRuntime({ search: "?seed=42", uiRoot: document.createElement("div"),
     stringModules: { "../strings/M05.ts": strings }, audioBackend: backend });
@@ -31,19 +32,33 @@ async function rig() {
   };
   let world = freshWorld();
   const root = new Group();
-  let ball: RigidBody | undefined;
+  const balls = new Map<number, RigidBody>();
+  let nextId = 0;
   const instance = stage.create({ rapier, rt, id: "M05", root, rng: rt.rng.stream("M05"),
-    marbles: () => ball ? [{ id: 0, body: ball }] : [], passCount: () => 0, laps: () => 0 });
+    marbles: () => [...balls].map(([id, body]) => ({ id, body })), passCount: () => 0, laps: () => 0 });
+  const feeder = feed ? fillerStage("M04").create({ rapier, rt, id: "M04", root, rng: rt.rng.stream("M04"),
+    marbles: () => [...balls].map(([id, body]) => ({ id, body })), passCount: () => 0, laps: () => 0 }) : undefined;
+  feeder?.build(world);
   instance.build(world);
   return { rt, get world() { return world; }, root, instance, backend,
-    restart() { world.free(); world = freshWorld(); ball = undefined; instance.reset?.(); instance.build(world); },
+    restart() {
+      world.free(); world = freshWorld(); balls.clear(); nextId = 0;
+      feeder?.reset?.(); feeder?.build(world); instance.reset?.(); instance.build(world);
+    },
     source(speed: number) {
-      ball = createMarbleBody(rapier, world, stage.entry.position);
+      const ball = createMarbleBody(rapier, world, stage.entry.position);
+      balls.set(nextId++, ball);
       ball.setLinvel({ x: 0, y: 0, z: speed }, true);
       return ball;
     },
-    sink() { if (ball) world.removeRigidBody(ball); ball = undefined; },
-    step() { instance.step(FIXED_DT); world.step(); },
+    sink(ball?: RigidBody) {
+      for (const [id, body] of balls) {
+        if (ball && ball !== body) continue;
+        world.removeRigidBody(body);
+        balls.delete(id);
+      }
+    },
+    step() { feeder?.step(FIXED_DT); instance.step(FIXED_DT); world.step(); },
   };
 }
 
@@ -108,6 +123,42 @@ it("passes 50 seeded worst-pattern arrivals, in continuous loop contact, within 
     expect(h.backend.events.some(e => e.type === "impulse" && e.voice.preset === "chime")).toBe(true);
     console.info(`M05: ${transits.length} passes, max transit ${Math.max(...transits).toFixed(3)} s, wall ${((performance.now()-started)/1000).toFixed(3)} s`);
     expect(performance.now() - started).toBeLessThan(30_000);
+  } finally {
+    h.world.free();
+    h.rt.materials.dispose();
+  }
+});
+
+it("holds an early follower at the inlet until the pusher returns, then passes both marbles", async () => {
+  const h = await rig(true);
+  const active = new Map<RigidBody, Tracker>();
+  let passed = 0;
+  try {
+    for (let tick = 0; tick < 10 / FIXED_DT; tick++) {
+      if (tick === 0 || tick === 180) {
+        const ball = h.source(0.55);
+        const upstream = stageLayout("M04");
+        active.set(ball, new Tracker([
+          { id: "M04", exit: upstream.exit, volumes: upstream.volumes, holdZones: [] },
+          { id: stage.id, exit: stage.exit, volumes: stage.volumes, holdZones: [] },
+        ], [stage.entry.position]));
+      }
+      h.step();
+      for (const [ball, tracker] of active) {
+        const p = ball.translation();
+        tracker.update(tick * FIXED_DT, [p], [ball.linvel()]);
+        expect(tracker.lostMarbles()).toEqual([]);
+        expect(tracker.stuckEvents()).toEqual([]);
+        if (tracker.passCount(stage.id) === 1) {
+          expect(tracker.portViolations()).toEqual([]);
+          passed++;
+          active.delete(ball);
+          h.sink(ball);
+        }
+      }
+    }
+    expect(passed).toBe(2);
+    expect(active.size).toBe(0);
   } finally {
     h.world.free();
     h.rt.materials.dispose();

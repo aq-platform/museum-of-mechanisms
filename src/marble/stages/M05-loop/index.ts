@@ -29,10 +29,17 @@ export const stage: StageDefinition = {
       mesh.castShadow = true;
       ctx.root.add(mesh);
     });
+    // Interlock the inlet with the carrier's return stroke so a following marble
+    // cannot enter the loop while its pusher is serving the previous passenger.
+    const gatePosition = new Vector3().copy(layout.entry.position).add(new Vector3(0, 0, 0.055));
+    const gateMesh = new Mesh(new BoxGeometry(0.05, 0.05, 0.006), brass);
+    gateMesh.castShadow = true;
+    ctx.root.add(gateMesh);
     const lugMesh = new Mesh(new BoxGeometry(2 * LUG_HALF_THICKNESS, 0.05, 0.05), brass);
     lugMesh.castShadow = true;
     ctx.root.add(lugMesh);
     let lug: RigidBody;
+    let gate: RigidBody;
     let travel = 0;
     let phase: "idle" | "engage" | "drive" | "return" = "idle";
     let elapsed = 0;
@@ -47,6 +54,10 @@ export const stage: StageDefinition = {
         lug.setAdditionalSolverIterations(4);
         world.createCollider(ctx.rapier.ColliderDesc.cuboid(LUG_HALF_THICKNESS, 0.025, 0.025)
           .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), lug);
+        gate = world.createRigidBody(ctx.rapier.RigidBodyDesc.kinematicPositionBased()
+          .setTranslation(gatePosition.x, gatePosition.y + 0.08, gatePosition.z));
+        world.createCollider(ctx.rapier.ColliderDesc.cuboid(0.025, 0.025, 0.003)
+          .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), gate);
         const fixed = world.createRigidBody(ctx.rapier.RigidBodyDesc.fixed());
         for (const geometry of rails) {
           const vertices = new Float32Array(geometry.getAttribute("position").array);
@@ -59,9 +70,12 @@ export const stage: StageDefinition = {
         addRail(ctx.rapier, world, [SEGMENTS.at(-1)!.a, SEGMENTS.at(-1)!.b], {}, fixed);
         lugMesh.position.copy(PARK);
         lugMesh.quaternion.copy(SEGMENTS[0]!.rotation);
+        gateMesh.position.copy(gate.translation());
       },
       reset,
       step(dt) {
+        const open = phase === "idle" || phase === "engage" || (phase === "drive" && travel < 0.12);
+        gate.setNextKinematicTranslation({ x: gatePosition.x, y: gatePosition.y + (open ? 0.08 : 0), z: gatePosition.z });
         if (phase === "idle") {
           const incoming = ctx.marbles().find(({ body }) => {
             const p = body.translation();
@@ -107,6 +121,7 @@ export const stage: StageDefinition = {
         }
       },
       sync() {
+        gateMesh.position.copy(gate.translation());
         lugMesh.position.copy(lug.translation());
         lugMesh.quaternion.copy(lug.rotation());
       },
