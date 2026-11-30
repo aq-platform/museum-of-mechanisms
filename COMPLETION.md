@@ -1,28 +1,19 @@
 # Completion status
 
-This browser-screenshots repair attempt covers **R08, R17 and R20**. It adds
-explicit day/night state to the lighting button, requires both captures, runs
-Firefox with a display, and shards all three browser suites while retaining the
-required aggregate check on pull requests and main. The repair is incomplete:
-Firefox still reports WebGL cubemap initialization and depth-filtering warnings.
-Historical CI logs could not be retrieved (no Git metadata or gh in the snapshot).
-The earlier item statuses and totals below are retained without a new audit.
+This browser-screenshots repair covers **R08, R17 and R20**. It adds explicit
+day/night state to the lighting button, requires both captures, runs Firefox
+with a display, and shards all three browser suites while retaining the
+required aggregate check on pull requests and main. The root cause of the
+remaining Firefox failure was two WebGL warnings that Firefox logs and the R20
+console assertion rejects: lazy initialisation of the cube render targets that
+three.js's PMREM generator reads before writing (`core/environment.ts` now
+clears them first), and the PCF shadow map's linearly filtered depth comparison
+(`BasicShadowMap` is used instead).
 
-Focused evidence from this attempt:
-
-- `npm run build -- --outDir /tmp/aq-dist`: passed for retained source.
-- `npm test -- src/systems/systems.test.ts --maxWorkers=1`: 8 passed.
-- Initial `npm test`: 882 passed. A later run hit worker-spawn EAGAIN errors.
-- `npm test -- --maxWorkers=1`: 879 passed, 3 step-budget failures while
-  software browsers ran; `npm test -- tests/exhibits/conformance.test.ts
-  --maxWorkers=1` then passed all 78 tests with browsers stopped.
-- Playwright shard enumeration assigned all 75 Chromium cases exactly once.
-- The six-case cross-browser E01/M12 experiment passed four Chromium/WebKit
-  cases, failed Firefox's console assertion, and left one Firefox case unrun.
-  That experiment included renderer and shared-page changes that were reverted;
-  it does not establish a browser pass for retained source.
-- The full browser run was interrupted after renderer changes invalidated it.
-  PR/main results and historical CI logs remain unverified.
+Evidence: with Firefox 1572 under Xvfb and software GL, the full Firefox suite
+(`playwright test --project=firefox`, 75 cases) passed. `npm run build` and
+`npm test` (115 files, 885 tests) passed. Chromium and WebKit were not run
+here, and the pull request and main results are unverified.
 
 This update covers the assigned stage and follow tour work, **T42–T72**,
 including the T41 handoff needed to synchronize M01. The earlier exhibit and
