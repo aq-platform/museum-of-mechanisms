@@ -21,10 +21,6 @@ export const system: System = {
     trackInspections(ctx.mode, passport);
     new Menu(ctx, {
       passport,
-      href: window.location.href,
-      navigate: (url) => {
-        window.location.assign(url);
-      },
     });
   },
 };

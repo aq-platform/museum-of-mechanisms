@@ -1,4 +1,3 @@
-import type { Quality } from "../core/params";
 import { QUALITIES } from "../core/params";
 import type { Runtime } from "../core/runtime";
 import { LANGS } from "../core/strings";
@@ -9,14 +8,10 @@ import { aboutContent, helpContent, passportContent } from "./dialogs";
 import { ensureStyle, el, setAttr, setText } from "./dom";
 import type { Passport } from "./passport";
 
-export type MenuRuntime = Pick<Runtime, "ui" | "strings" | "units" | "audio" | "daynight" | "sim" | "shortcuts" | "frames" | "params" | "resetAll">;
+export type MenuRuntime = Pick<Runtime, "ui" | "strings" | "units" | "audio" | "daynight" | "sim" | "shortcuts" | "frames" | "quality" | "resetAll">;
 
 export interface MenuOptions {
   readonly passport: Passport;
-  /** The address of the page, used to build the address a quality change reloads. */
-  readonly href: string;
-  /** Loads another address. A quality change needs a new page, because the renderer is created at the chosen quality. */
-  navigate(url: string): void;
 }
 
 export type DialogName = "help" | "passport" | "about";
@@ -25,13 +20,6 @@ export const TIME_SCALE_STEP = 0.25;
 
 const LAYER = "menu";
 const SLOT_ATTRIBUTE = "data-slot";
-
-/** The address that loads the museum at `quality`, keeping every other parameter. */
-export function qualityUrl(href: string, quality: Quality): string {
-  const url = new URL(href);
-  url.searchParams.set("quality", quality);
-  return url.toString();
-}
 
 /**
  * The container inside the menu where another system adds its own control, such as the tour's "Guided tour" button.
@@ -79,6 +67,8 @@ export class Menu {
     private readonly options: MenuOptions,
   ) {
     const layer = rt.ui.layer(LAYER);
+    // Dialogs must cover later-created scene controls as well as the canvas.
+    layer.element.style.zIndex = "100";
     this.doc = layer.element.ownerDocument;
     const doc = this.doc;
     ensureStyle(doc);
@@ -136,7 +126,7 @@ export class Menu {
 
     this.dialogTitle = el(doc, "h2", { id: "mm-dialog-title" });
     this.closeDialog = el(doc, "button", { type: "button" });
-    this.dialogBody = el(doc, "div", { class: "mm-dialog-body" });
+    this.dialogBody = el(doc, "div", { class: "mm-dialog-body", tabindex: "0" });
     this.clearPassport = el(doc, "button", { type: "button" });
     this.dialogActions = el(doc, "div", { class: "mm-dialog-actions" }, this.clearPassport);
     this.dialog = el(
@@ -214,7 +204,7 @@ export class Menu {
     });
     this.quality.addEventListener("change", () => {
       const chosen = QUALITIES.find((q) => q === this.quality.value);
-      if (chosen !== undefined && chosen !== rt.params.quality) options.navigate(qualityUrl(options.href, chosen));
+      if (chosen !== undefined) rt.quality.set(chosen);
     });
     this.sound.addEventListener("click", () => {
       rt.audio.setMuted(!rt.audio.muted);
@@ -270,6 +260,7 @@ export class Menu {
     rt.strings.changes.on(refresh);
     rt.units.changes.on(refresh);
     rt.daynight.changes.on(refresh);
+    rt.quality.changes.on(refresh);
     options.passport.changes.on(refresh);
     // The time scale and the mute can also change from outside (window.__museum), so an open menu follows them.
     rt.frames.on(() => {
@@ -317,7 +308,7 @@ export class Menu {
     for (const [key, node] of this.rows) setText(node, ui(`menu.${key}`));
 
     for (const option of this.quality.options) setText(option, ui(`quality.${option.value}`));
-    if (this.quality.value !== rt.params.quality) this.quality.value = rt.params.quality;
+    if (this.quality.value !== rt.quality.level) this.quality.value = rt.quality.level;
     const scale = String(rt.sim.timeScale);
     if (this.scale.value !== scale) this.scale.value = scale;
     setText(this.scaleOutput, `${formatNumber(rt.sim.timeScale, rt.strings.lang)}×`);

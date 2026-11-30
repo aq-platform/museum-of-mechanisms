@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { EXHIBITS, STAGES } from "../catalog";
+import { VISITOR_START } from "../layout";
 import { Emitter } from "../core/emitter";
 import { createRuntime } from "../core/runtime";
 import type { Runtime } from "../core/runtime";
 import type { DayNightHost } from "../core/daynight-state";
 import type { TimeOfDay } from "../building/daynight";
-import { Menu, menuSlot, qualityUrl } from "./menu";
+import { Menu, menuSlot } from "./menu";
 import { PASSPORT_KEY, Passport, trackInspections } from "./passport";
 import type { PassportStorage } from "./passport";
 
@@ -41,7 +42,6 @@ interface Fixture {
   passport: Passport;
   storage: MemoryStorage;
   lighting: FakeLighting;
-  navigate: ReturnType<typeof vi.fn<(url: string) => void>>;
 }
 
 function make(search = ""): Fixture {
@@ -50,9 +50,8 @@ function make(search = ""): Fixture {
   rt.daynight.attach(lighting);
   const storage = new MemoryStorage();
   const passport = new Passport(storage);
-  const navigate = vi.fn<(url: string) => void>();
-  const menu = new Menu(rt, { passport, href: `http://localhost:5173/${search}`, navigate });
-  return { rt, menu, passport, storage, lighting, navigate };
+  const menu = new Menu(rt, { passport });
+  return { rt, menu, passport, storage, lighting };
 }
 
 function q<T extends Element>(menu: Menu, selector: string): T {
@@ -103,21 +102,20 @@ describe("the menu toggles reach their runtime systems", () => {
     expect(buttonWithText(menu, "Reset all")).toBeDefined();
   });
 
-  it("quality: reloads at the chosen quality and keeps the other parameters", () => {
-    const { menu, navigate } = make("?seed=7&quality=medium");
+  it("quality: switches the live runtime and light rig, and follows changes from elsewhere", () => {
+    const { rt, menu } = make("?seed=7&quality=medium");
     const select = q<HTMLSelectElement>(menu, "select");
     expect(select.value).toBe("medium");
     expect([...select.options].map((o) => o.textContent)).toEqual(["Low", "Medium", "High"]);
-    select.value = "low";
-    select.dispatchEvent(new Event("change"));
-    expect(navigate).toHaveBeenCalledTimes(1);
-    const url = new URL(navigate.mock.calls[0]?.[0] ?? "");
-    expect(url.searchParams.get("quality")).toBe("low");
-    expect(url.searchParams.get("seed")).toBe("7");
-    select.value = "medium";
-    select.dispatchEvent(new Event("change"));
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(qualityUrl("http://localhost:5173/", "high")).toBe("http://localhost:5173/?quality=high");
+    for (const level of ["low", "medium", "high"] as const) {
+      select.value = level;
+      select.dispatchEvent(new Event("change"));
+      expect(rt.quality.level).toBe(level);
+      expect(rt.lights.spots.some((light) => light.castShadow)).toBe(level !== "low");
+    }
+    rt.quality.set("low");
+    expect(select.value).toBe("low");
+    expect(rt.params.seed).toBe(7);
   });
 
   it("sound: the global mute reaches the audio engine", () => {
@@ -162,12 +160,14 @@ describe("the menu toggles reach their runtime systems", () => {
     const { rt, menu } = make();
     let value = 0;
     rt.registry.register({ id: "E01", step: () => value++, reset: () => (value = 0) });
+    rt.visitor.enterAt({ x: 0, z: 10, eyeY: 3, yaw: 1 });
     rt.sim.stepN(20);
     expect(value).toBe(20);
     menu.open();
     buttonWithText(menu, "Reset all").click();
     expect(value).toBe(0);
     expect(rt.sim.stepCount).toBe(0);
+    expect(rt.visitor.pose).toMatchObject({ x: VISITOR_START.x, z: VISITOR_START.z, yaw: VISITOR_START.yaw });
   });
 
   it("offers a slot where the tour adds its Guided tour button", () => {
@@ -270,11 +270,14 @@ describe("the About panel", () => {
     expect(e01).toContain("Anchor escapement and pendulum");
     for (const li of items) {
       const id = li.getAttribute("data-item") ?? "";
-      const expected = rt.strings.has(id, "summary") ? rt.strings.get(id, "summary") : "Not operating";
+      const expected = rt.strings.has(id, "summary") ? rt.strings.get(id, "summary") : rt.strings.ui(`about.summary.${id}`);
       expect(li.textContent, id).toContain(expected);
     }
     rt.strings.setLang("es");
-    expect(q(menu, 'li[data-item="E01"]').textContent).toContain(rt.strings.get("E01", "summary"));
+    for (const li of menu.root.querySelectorAll("li[data-item]")) {
+      const id = li.getAttribute("data-item") ?? "";
+      expect(li.textContent).toContain(rt.strings.has(id, "summary") ? rt.strings.get(id, "summary") : rt.strings.ui(`about.summary.${id}`));
+    }
     expect(q(menu, "h2#mm-dialog-title").textContent).toBe("Acerca del museo");
   });
 });
@@ -322,6 +325,30 @@ describe("the help overlay and keyboard use", () => {
     expect(document.activeElement).toBe(close);
     close.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
     expect(document.activeElement).toBe(clear);
+  });
+
+  it("lets keyboard users focus and scroll every dialog and reach the tour slot control", () => {
+    const { rt, menu } = make();
+    const tour = document.createElement("button");
+    tour.textContent = "Guided tour";
+    menuSlot(rt.ui, "tour").append(tour);
+    menu.open();
+    tour.focus();
+    expect(document.activeElement).toBe(tour);
+    for (const name of ["about", "help", "passport"] as const) {
+      menu.openDialog(name);
+      const controls = [...menu.root.querySelectorAll<HTMLElement>(".mm-dialog button, .mm-dialog [tabindex]")].filter((node) => !node.closest("[hidden]"));
+      expect(controls.length).toBe(name === "passport" ? 3 : 2);
+      for (const control of controls) {
+        expect(control.tabIndex).toBeGreaterThanOrEqual(0);
+        control.focus();
+        expect(document.activeElement).toBe(control);
+      }
+      const body = q<HTMLElement>(menu, ".mm-dialog-body");
+      expect(body.tabIndex).toBe(0);
+      menu.closeDialogWindow();
+    }
+    expect(document.activeElement).toBe(tour);
   });
 
   it("makes every control a native, focusable element with a focus indicator", () => {

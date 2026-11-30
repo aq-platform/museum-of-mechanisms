@@ -30,7 +30,7 @@ const STYLE = `
 .mm-menu button, .mm-menu select, .mm-menu input[type="range"] { font: inherit; }
 .mm-menu button, .mm-menu select { color: #1d1a14; background: #f4ecd4; border: 1px solid #b59a4a; border-radius: 4px; padding: 5px 10px; cursor: pointer; }
 .mm-menu button[aria-pressed="true"] { background: #e0b84a; }
-.mm-menu .mm-menu-toggle { position: absolute; top: 12px; right: 12px; pointer-events: auto; border-radius: 999px; padding: 8px 16px; font-weight: 600;
+.mm-menu .mm-menu-toggle { position: absolute; top: 12px; right: 180px; pointer-events: auto; border-radius: 999px; padding: 8px 16px; font-weight: 600;
   background: rgba(24, 18, 10, 0.88); color: #f6eed8; border-color: rgba(255, 255, 255, 0.4); }
 .mm-menu .mm-menu-panel { position: absolute; top: 56px; right: 12px; width: 300px; box-sizing: border-box; max-height: calc(100vh - 72px); overflow: auto;
   padding: 12px 14px; border-radius: 8px; background: rgba(24, 18, 10, 0.94); pointer-events: auto; }

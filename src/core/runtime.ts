@@ -117,12 +117,8 @@ export function createRuntime(options: RuntimeOptions): Runtime {
     ui: new UiLayers(options.uiRoot, params.record),
     audio: new AudioEngine(options.audioBackend ?? new NullBackend()),
     materials: new Materials(),
-<<<<<<< HEAD
-    lights: new LightRig(scene, anchors, quality),
-    daynight: new DayNightState(),
-=======
     lights,
->>>>>>> refs/remotes/central/main
+    daynight: new DayNightState(),
     tour: new TourState(),
     marble: new MarbleState(),
     loading: new Loading(),

@@ -18,13 +18,9 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `building/` | The museum building and the visitor: collision world, waypoint graph, walking body, generated textures, shell and fixtures, day and night. Pure parts run in Node. |
 | `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
 | `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
-<<<<<<< HEAD
-| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. Later tickets add the rest. |
-| `ui/` | The menu, passport, About panel and help overlay (DOM, no renderer): see "The menu" below. |
-=======
 | `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`, `display.ts` adds the quality selector, fps counter and screenshot, `interface.ts` (Inspect, minimap, directory board). Later tickets add the rest. |
 | `interface/` | Inspect camera and controls, the minimap, the directory board and the walk-to helper: see "Inspect, minimap and directory" below. |
->>>>>>> refs/remotes/central/main
+| `ui/` | The menu, passport, About panel and help overlay (DOM, no renderer): see "The menu" below. |
 | `strings/` | `ui.ts` and one file per item. |
 | `lib/parts/` | Shared parts: involute gears, rods and pins, springs, chains, the live plot. |
 
@@ -56,13 +52,8 @@ After the last `init`, `view.start()` draws the first frame, the loading screen 
 | Field | Purpose |
 | --- | --- |
 | `params` | Parsed URL parameters. |
-<<<<<<< HEAD
-| `quality` | `QUALITY_SETTINGS[params.quality]`: `shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`. Low has no shadows (R15). |
-| `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `daynight`, `tour`, `marble`, `loading`, `visitor` | Described below. |
-=======
 | `quality` | `QualityControl`: `level`, `settings` (`shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`), `set(level)`, `changes`. Starts at `?quality=`; low has no shadows (R15). See Quality below. |
-| `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `tour`, `marble`, `loading`, `visitor` | Described below. |
->>>>>>> refs/remotes/central/main
+| `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `daynight`, `tour`, `marble`, `loading`, `visitor` | Described below. |
 | `scene`, `camera` | The shared `THREE.Scene` and the 60° vertical FOV `PerspectiveCamera`, placed at `VISITOR_START`. |
 | `frames` | `Emitter<{dt, frame}>`, emitted once per rendered frame after the simulation steps and before drawing. Camera control and per-frame UI hook in here. |
 | `resetAll()` | R22. Same as `sim.resetAll()`. |
@@ -303,27 +294,26 @@ the whole mezzanine (tested).
 and a short press without a drag walks to the floor point under the pointer. The nearest mesh under the pointer must be a
 floor (`userData.walkable`); a click on a wall, an exhibit or glass does nothing. Any WASD key press ends a walk.
 
-<<<<<<< HEAD
 ## The menu (`ui/`, `systems/menu.ts`) (R11, R12, R13, R14, R15, R21, R22, R28)
 
 `systems/menu.ts` (order -5, after the building) builds the `Menu` in the `menu` UI layer: a **Menu** button (top right) opens a
 panel with toggles for units (`rt.units`), language (`rt.strings`), quality, sound (`rt.audio.setMuted`), day/night
 (`rt.daynight`, which the building system attaches its `Lighting` to) and a time scale slider 0.25–4× in steps of 0.25
 (`rt.sim.setTimeScale`), a **Reset all** button (`rt.resetAll`) and buttons for the three dialogs. An open menu follows changes made
-elsewhere (`window.__museum.setTimeScale`, a second day/night button). Quality creates the renderer, so choosing one reloads
-the page with `?quality=` set and every other parameter kept; the other toggles are not saved across that reload.
+elsewhere (`window.__museum.setTimeScale`, a second day/night button). Quality switches the live `rt.quality` control, updating renderer settings and the light rig without reloading.
+The selector also follows quality changes made by other controls.
 
 * **Passport** (`ui/passport.ts`): a `Passport` stamps an exhibit or stage when Inspect starts on it (`trackInspections`, which
   also stamps the item a page loads into) and saves the list to `localStorage` under `museum-of-mechanisms.passport`. Blocked or
   damaged storage reads as empty. The dialog lists all 70 items and has a **Clear passport** button.
-* **About** (`ui/dialogs.ts`): all 70 items with the `summary` string of each item's strings file; an item without strings yet reads "Not operating".
+* **About** (`ui/dialogs.ts`): all 70 items with the `summary` string of each item's strings file; summaries for items without their own strings file come from `ui.ts`.
 * **Help**: `?` (bound with `shortcuts.bind`) and the Help button open a table of `rt.shortcuts.list()`, so a key registered later appears by itself.
 * **Keyboard**: every control is a native `button`, `select` or `input`, with a `:focus-visible` ring. A dialog moves focus
   to its Close button, keeps Tab inside, and returns focus when it closes. Escape closes the dialog, then the menu. The shortcut
   registry leaves Space and Enter alone on a focused button, so pressing a button never also pauses the tour.
 * **Tour button slot**: `menuSlot(rt.ui, "tour")` returns the container in the panel where the tour system adds its "Guided
   tour" button. It throws before the menu exists, so that system must start after the menu (order above -5).
-=======
+
 ## Inspect, minimap and directory (`interface/`, `systems/interface.ts`)
 
 Covers the visitor's way around: Inspect, R09 (minimap), R10 (directory board) and the list of the 70 items that R12 and R28
@@ -351,7 +341,6 @@ that has not been built is not operating and has no object anywhere; it appears 
   ahead of the start position, drawn from the registry (status colour and glyph for each of the 70 items; redrawn only when a
   status or the language changes). Within `panelRange` of it in Free roam the directory panel opens: every item with its
   summary, status and a Walk there button. The tour can frame the board from `DIRECTORY_BOARD`; the panel is hidden during the tour.
->>>>>>> refs/remotes/central/main
 
 ## Part library (`lib/parts/`)
 
