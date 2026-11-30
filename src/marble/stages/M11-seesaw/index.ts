@@ -49,24 +49,40 @@ const length = distances[distances.length - 1]!;
 const trayStart = distances[startIndex]!;
 const trayEnd = distances[endIndex]!;
 
-function at(s: number, angle = 0): { p: Vector3; q: Quaternion } {
+/** The fixed path at distance `s`, and the unit direction of the segment it lies on. */
+function pathAt(s: number): { p: Vector3; dir: Vector3 } {
   let i = 0;
   while (i < knots.length - 2 && s > distances[i + 1]!) i++;
   const a = knots[i]!;
-  const b = knots[i + 1]!;
-  const dir = b.clone().sub(a).normalize();
-  const p = a.clone().addScaledVector(dir, s - distances[i]!);
-  const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.atan2(dir.z, dir.x))
-    .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.asin(dir.y)));
+  const dir = knots[i + 1]!.clone().sub(a).normalize();
+  return { p: a.clone().addScaledVector(dir, s - distances[i]!), dir };
+}
+
+/** Where the tilted seesaw end pulls the outlet rail away from the fixed path; it fades out towards the outlet. */
+function outletShift(s: number): Vector3 {
+  if (s <= trayEnd || s >= distances[outletIndex]!) return new Vector3();
+  const end = knots[endIndex]!.clone().sub(PIVOT).applyAxisAngle(new Vector3(0, 0, 1), TIP).add(PIVOT);
+  return end.sub(knots[endIndex]!).multiplyScalar(1 - (s - trayEnd) / (distances[outletIndex]! - trayEnd));
+}
+
+function at(s: number, angle = 0): { p: Vector3; q: Quaternion } {
+  const { p, dir } = pathAt(s);
+  let heading = dir;
+  const shift = outletShift(s);
+  if (shift.lengthSq() > 0) {
+    // The shifted outlet rail leans differently from the fixed path, so the dog follows its true heading.
+    const step = 0.005;
+    heading = pathAt(Math.min(s + step, length)).p.add(outletShift(s + step))
+      .sub(pathAt(Math.max(s - step, 0)).p.add(outletShift(s - step))).normalize();
+  }
+  const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.atan2(heading.z, heading.x))
+    .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.asin(heading.y)));
+  p.add(shift);
   // The feed dogs ride the seesaw while seated. End rails stay fixed.
   if (s >= trayStart && s <= trayEnd) {
     const tilt = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), angle);
     p.sub(PIVOT).applyQuaternion(tilt).add(PIVOT);
     q.premultiply(tilt);
-  }
-  if (s > trayEnd && s < distances[outletIndex]!) {
-    const end = knots[endIndex]!.clone().sub(PIVOT).applyAxisAngle(new Vector3(0, 0, 1), TIP).add(PIVOT);
-    p.addScaledVector(end.sub(knots[endIndex]!), 1 - (s - trayEnd) / (distances[outletIndex]! - trayEnd));
   }
   return { p, q };
 }
