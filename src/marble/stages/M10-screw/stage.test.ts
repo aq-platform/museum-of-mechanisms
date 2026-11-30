@@ -4,13 +4,14 @@ import type * as RAPIER from "@dimforge/rapier3d-deterministic-compat";
 import { Group, Mesh, Quaternion, Vector3 } from "three";
 import { NullBackend } from "../../../audio/null-backend";
 import { createRuntime } from "../../../core/runtime";
-import { GRAVITY, WORLD, PORT_SPEED } from "../../constants";
+import { GRAVITY, MARBLE_COUNT, WORLD, PORT_SPEED } from "../../constants";
 import { stageLayout } from "../../layout";
 import { createMarbleBody } from "../../marble-body";
 import { loadRapier } from "../../rapier";
 import { addRail } from "../../rail";
-import { inBox } from "../../tracker";
-import { fillerStrings } from "../../../../tests/fixtures/filler";
+import { inBox, Tracker } from "../../tracker";
+import { createHeadlessMachine } from "../../harness";
+import { fillerCircuit, fillerStrings } from "../../../../tests/fixtures/filler";
 import * as strings from "../../../strings/M10";
 import { stage } from "./index";
 
@@ -22,7 +23,7 @@ it("M10 passes 50 queued arrivals within its budget using only screw and dischar
   world.timestep = 1 / 120;
   world.integrationParameters.lengthUnit = WORLD.lengthUnit;
   world.integrationParameters.normalizedPredictionDistance = WORLD.predictionDistance;
-  const active: { body: RAPIER.RigidBody; id: number; entered: number; peakHeight: number }[] = [];
+  const active: { body: RAPIER.RigidBody; id: number; entered: number; peakHeight: number; tracker: Tracker }[] = [];
   const instance = stage.create({ rapier, rt, id: "M10", root: new Group(), rng: rt.rng.stream("M10"), marbles: () => active, passCount: () => 0, laps: () => 0 });
   instance.build(world);
   addRail(rapier, world, [stage.exit.position, { x: 1, y: 6.6, z: 1.875 }]);
@@ -37,7 +38,10 @@ it("M10 passes 50 queued arrivals within its budget using only screw and dischar
         const body = createMarbleBody(rapier, world, stage.entry.position);
         const speed = [PORT_SPEED.min, PORT_SPEED.max, 0.55][created % 3];
         body.setLinvel({ x: 0, y: 0, z: speed }, true);
-        active.push({ body, id: created++, entered: time, peakHeight: stage.entry.position.y });
+        active.push({ body, id: created++, entered: time, peakHeight: stage.entry.position.y,
+          tracker: new Tracker([{ id: stage.id, exit: stage.exit, volumes: stage.volumes, holdZones: [] }],
+            [stage.entry.position]),
+        });
       }
       instance.step(1 / 120);
       world.step();
@@ -45,7 +49,10 @@ it("M10 passes 50 queued arrivals within its budget using only screw and dischar
         const marble = active[i];
         const p = marble.body.translation();
         marble.peakHeight = Math.max(marble.peakHeight, p.y);
-        if (p.x < stage.exit.position.x) {
+        marble.tracker.update(time - marble.entered, [p], [marble.body.linvel()]);
+        expect(marble.tracker.lostMarbles(), `marble ${marble.id} lost`).toEqual([]);
+        expect(marble.tracker.stuckEvents(), `marble ${marble.id} stuck`).toEqual([]);
+        if (marble.tracker.passCount(stage.id) === 1) {
           expect(marble.peakHeight - stage.entry.position.y, `marble ${marble.id} rise`).toBeGreaterThanOrEqual(1.5);
           const speed = marble.body.linvel();
           expect(p.y, `marble ${marble.id} exit height`).toBeCloseTo(6.6, 1);
@@ -53,6 +60,8 @@ it("M10 passes 50 queued arrivals within its budget using only screw and dischar
           const velocity = Math.hypot(speed.x, speed.y, speed.z);
           expect(velocity, `marble ${marble.id} exit speed`).toBeGreaterThanOrEqual(PORT_SPEED.min);
           expect(velocity, `marble ${marble.id} exit speed`).toBeLessThanOrEqual(PORT_SPEED.max);
+          expect(marble.tracker.passes()).toHaveLength(1);
+          expect(marble.tracker.portViolations()).toEqual([]);
           transit.push(time - marble.entered);
           world.removeRigidBody(marble.body);
           active.splice(i, 1);
@@ -121,4 +130,24 @@ it("M10 conforms to R01, R07, R14, R16, R17 and the bilingual summary contract",
     instance.sync?.();
     expect(root.children.map(mesh => mesh.quaternion.toArray())).toEqual(initial);
   } finally { world.free(); }
+});
+
+it("M10 transfers all circulating marbles between its neighboring fillers for five simulated minutes", async () => {
+  const h = await createHeadlessMachine({
+    search: "?seed=10",
+    stages: fillerCircuit([stage]),
+    strings: { ...fillerStrings(), "../strings/M10.ts": strings },
+  });
+  try {
+    h.rt.sim.run(300);
+    const stats = h.machine.stats();
+    expect(stats.lost).toEqual([]);
+    expect(stats.stuckEvents).toEqual([]);
+    expect(stats.portViolations).toEqual([]);
+    expect(stats.passCounts.M09).toBeGreaterThanOrEqual(MARBLE_COUNT);
+    expect(stats.passCounts.M10).toBeGreaterThanOrEqual(MARBLE_COUNT);
+    expect(stats.passCounts.M11).toBeGreaterThanOrEqual(MARBLE_COUNT);
+    expect(stats.laps).toBeGreaterThanOrEqual(MARBLE_COUNT);
+    expect(h.rt.registry.isOperating("M10")).toBe(true);
+  } finally { h.machine.physics.free(); }
 });
