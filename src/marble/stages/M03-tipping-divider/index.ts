@@ -95,7 +95,7 @@ export const stage: StageDefinition = {
           phase = "carry"; elapsed = 0;
           ctx.rt.audio.impulse(home, { preset: "clank", pitch: side < 0 ? 0.85 : 1.1, gain: 0.45 });
         } else if (phase === "carry") {
-          const t = Math.min(elapsed / 1.55, 1);
+          const t = Math.min(elapsed / 1.52, 1);
           const s = smooth(t);
           // Both branches meet the same docks. The sideways bow and tilt reverse after each delivery.
           pose({ x: home.x + (dock.x - home.x) * s + side * 0.32 * Math.sin(Math.PI * s),

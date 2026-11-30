@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-import { expect, it } from "vitest";
-import { NullBackend } from "../../../audio/null-backend";
+import { expect, it, vi } from "vitest";
 import { Mesh } from "three";
 import { createHeadlessMachine } from "../../harness";
 import { createMarbleBody } from "../../marble-body";
@@ -17,8 +16,9 @@ const modules = { ...fillerStrings([]), "../strings/M03.ts": strings };
 it("M03 sends 50 fixed-seed, five-second arrivals alternately left/right and rejoins within budget", async () => {
   const started = performance.now();
   const marbles: MarbleHandle[] = [];
-  const backend = new NullBackend();
-  const h = await createHeadlessMachine({ stages: [{ ...stage, create: (ctx) => stage.create({ ...ctx, marbles: () => marbles }) }], strings: modules, search: "?seed=3", audioBackend: backend });
+  const h = await createHeadlessMachine({ stages: [{ ...stage, create: (ctx) => stage.create({ ...ctx, marbles: () => marbles }) }], strings: modules, search: "?seed=3" });
+  // Count the stage's own calls: the engine's wall-clock voice limit would drop sounds when the test runs fast.
+  const impulse = vi.spyOn(h.rt.audio, "impulse");
   const rapier = await loadRapier();
   const layout = stageLayout("M03");
   expect(layout.arrival).toEqual({ pattern: "single", group: 1, spread: 0, spacing: 5 });
@@ -66,9 +66,8 @@ it("M03 sends 50 fixed-seed, five-second arrivals alternately left/right and rej
   expect(passes).toBe(50);
   expect(routes).toEqual(Array.from({ length: 50 }, (_, i) => i % 2 === 0 ? -1 : 1));
   expect(h.rt.registry.metrics("M03")).toMatchObject({ left: 25, right: 25 });
-  const sounds = backend.events.filter((event) => event.type === "impulse");
-  expect(sounds).toHaveLength(50);
-  for (const sound of sounds) expect(sound.voice.preset).toBe("clank");
+  expect(impulse).toHaveBeenCalledTimes(50);
+  for (const [, options] of impulse.mock.calls) expect(options.preset).toBe("clank");
   h.rt.resetAll();
   expect(h.rt.registry.metrics("M03")).toEqual({ left: 0, right: 0, nextSide: -1, carried: -1 });
   expect(performance.now() - started).toBeLessThan(30_000);
