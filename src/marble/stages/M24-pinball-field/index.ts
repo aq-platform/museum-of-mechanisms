@@ -53,13 +53,15 @@ export const stage: StageDefinition = {
     wall(point(-0.30, -3.11, 0.04), point(-0.13, -3.11, 0.04));
     wall(point(-0.13, -3.1, 0.05), point(-0.13, -4.02, 0.05));
     box("sloping drain trough", new Vector3(-0.8, 3.7342, -4.07), new Vector3(0.55, 0.012, 0.21),
-      new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -0.06), "wood");
+      new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -0.08), "wood");
     wall(new Vector3(-1.35, 3.83, -4.22), new Vector3(-0.26, 3.764, -4.15));
     wall(new Vector3(-0.26, 3.74, -4.15), new Vector3(-0.015, 3.74, -4.15));
 
     wall(new Vector3(-1.35, 3.83, -3.87), new Vector3(-0.65, 3.788, -3.87));
     wall(new Vector3(-0.65, 3.788, -3.87), new Vector3(-0.26, 3.764, -4.10));
     box("drain inlet floor", new Vector3(-0.19, 3.686, -3.97), new Vector3(0.061, 0.002, 0.11), new Quaternion(), "steel");
+    // Close the opening between the funnel and the straight drain guide.
+    wall(new Vector3(-0.26, 3.764, -4.10), new Vector3(-0.13, 3.74, -4.10));
     wall(point(-0.13, -4.02, 0.05), new Vector3(-0.13, 3.74, -4.10));
     wall(new Vector3(-0.13, 3.74, -4.10), new Vector3(-0.015, 3.74, -4.10));
     root.add(railMesh(feed, rt.materials.get("steel")), railMesh(drain, rt.materials.get("steel")));

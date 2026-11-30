@@ -43,6 +43,30 @@ async function harness() {
 }
 
 describe("M24 Pinball field", () => {
+  it("keeps an off-centre drain arrival supported and guides it onto the exit rail", async () => {
+    const h = await harness();
+    const world = h.freshWorld();
+    const start = { x: -0.23, y: 3.72, z: -4.125 };
+    const body = createMarbleBody(h.rapier, world, start);
+    body.setLinvel({ x: 0.25, y: 0, z: 0.35 }, true);
+    h.marbles.push({ id: 0, body });
+    const tracker = new Tracker([{ ...stage, holdZones: [] }], [start]);
+    try {
+      for (let tick = 0; tick < stageLayout(stage.id).budget / FIXED_DT; tick++) {
+        h.instance.step(FIXED_DT);
+        world.step();
+        const position = body.translation();
+        tracker.update((tick + 1) * FIXED_DT, [position], [body.linvel()]);
+        if (tracker.passCount(stage.id) > 0) break;
+        expect(stage.volumes.some(v => inBox(position, v)), JSON.stringify(position)).toBe(true);
+      }
+      expect(tracker.passCount(stage.id)).toBe(1);
+      expect(tracker.lostCount()).toBe(0);
+      expect(tracker.stuckEvents()).toEqual([]);
+      expect(tracker.portViolations()).toEqual([]);
+    } finally { world.free(); h.rt.materials.dispose(); }
+  });
+
   it("passes 50 worst-pattern arrivals at all port speeds, in budget, with no loss or sticking; reset replays deterministically", async () => {
     const start = performance.now();
     const h = await harness();
