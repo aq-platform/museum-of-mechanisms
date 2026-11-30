@@ -10,11 +10,12 @@ import * as strings from "../../../strings/M20";
 import { PORT_SPEED } from "../../constants";
 import { createHeadlessMachine } from "../../harness";
 import type { Headless } from "../../harness";
+import type { MarbleHandle, StageDefinition } from "../../types";
 import { stageLayout } from "../../layout";
 import { MarbleMachine } from "../../machine";
 import { loadRapier } from "../../rapier";
 import { validateStages } from "../../validate";
-import { DOMINO } from "./plan";
+import { DOMINO, ENTRY_GATE, METER_GATE } from "./plan";
 import { rig } from "./rig";
 import type { Feed } from "./rig";
 import { stage } from "./index";
@@ -131,6 +132,27 @@ describe("M20 Domino trigger: the stage", () => {
 
   it("has a row of twenty dominoes", () => {
     expect(DOMINO.count).toBe(20);
+  });
+
+  it.each([-1, 1])("ignores marbles %s metre away vertically when sensing gates", async (height) => {
+    const remote = [ENTRY_GATE, METER_GATE].map((gate, id): MarbleHandle => ({
+      id: 100 + id,
+      body: {
+        translation: () => ({
+          x: gate.at.x - 0.02 * Math.cos(gate.heading),
+          y: gate.at.y + height,
+          z: gate.at.z - 0.02 * Math.sin(gate.heading),
+        }),
+        linvel: () => ({ x: 0, y: 0, z: 0 }),
+      } as MarbleHandle["body"],
+    }));
+    const sensed: StageDefinition = {
+      ...stage,
+      create: (ctx) => stage.create({ ...ctx, marbles: () => [...ctx.marbles(), ...remote] }),
+    };
+    const h = await createHeadlessMachine({ stages: rig(sensed, WORST), strings: stringModules() });
+    h.rt.sim.run(0.25);
+    expect(h.rt.registry.metrics("M20")).toMatchObject({ entryGateOpen: 0, holdGateOpen: 0, meterGateOpen: 0 });
   });
 
   it("passes at least 50 marbles in the worst arrival pattern of the layout, losing and jamming none, within its time budget", { timeout: 30_000 }, async () => {

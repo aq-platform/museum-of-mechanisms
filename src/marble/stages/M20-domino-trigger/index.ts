@@ -114,11 +114,11 @@ function create(ctx: StageContext): StageInstance {
   const waitingAt = (gate: Gate, marbles: readonly Marble[]): boolean =>
     marbles.some(({ p, speed }) => {
       const along = gate.distanceAlong(p);
-      return along > -(MARBLE.radius + 0.03) && along < 0 && Math.abs(gate.distanceAside(p)) < 0.02 && speed < WAITING_SPEED;
+      return along > -(MARBLE.radius + 0.03) && along < 0 && Math.abs(gate.distanceAside(p)) < 0.02 && Math.abs(p.y - gate.plan.at.y) < 0.05 && speed < WAITING_SPEED;
     });
   /** A marble that has gone by `gate`. */
   const passedBy = (gate: Gate, marbles: readonly Marble[]): boolean =>
-    marbles.some(({ p }) => gate.distanceAlong(p) > PASSED && gate.distanceAlong(p) < 0.5 && Math.abs(gate.distanceAside(p)) < 0.05);
+    marbles.some(({ p }) => gate.distanceAlong(p) > PASSED && gate.distanceAlong(p) < 0.5 && Math.abs(gate.distanceAside(p)) < 0.05 && Math.abs(p.y - gate.plan.at.y) < 0.05);
   /** A marble within `lead` before `gate`, or over it. */
   const near = (gate: Gate, marbles: readonly Marble[], lead: number): boolean =>
     marbles.some(({ p }) => {
@@ -127,7 +127,7 @@ function create(ctx: StageContext): StageInstance {
     });
   /** Marbles on the run between the bed and the hold gate, or at the gate. */
   const onApproach = (p: Vec3Like): boolean =>
-    Math.abs(p.x - TRACK_X) < 0.03 && p.z < BED_START_Z + MARBLE.radius && p.z > HOLD_GATE.at.z - 0.03 && p.y > HOLD_GATE.at.y - 0.03;
+    Math.abs(p.x - TRACK_X) < 0.03 && p.z < BED_START_Z + MARBLE.radius && p.z > HOLD_GATE.at.z - 0.03 && p.y > HOLD_GATE.at.y - 0.03 && p.y < BED_Y + 0.05;
   /** A marble on its way from the entry gate to the end of the bed: the row must not be struck again, and nobody else may start, before it gets there. */
   const enRoute = (marbles: readonly Marble[]): boolean =>
     marbles.some(
