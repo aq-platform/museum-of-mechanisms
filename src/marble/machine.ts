@@ -203,7 +203,10 @@ export class MarbleMachine {
   }
 
   private stepWorld(dt: number): void {
-    this.world.step();
+    // World.step() is this pipeline step followed by a re-wrap of every body and collider, for the pieces that tearing
+    // soft bodies split off. The machine has no soft bodies, and that pass took a third of a full-circuit run.
+    const w = this.world;
+    w.physicsPipeline.step(w.gravity, w.integrationParameters, w.islands, w.broadPhase, w.narrowPhase, w.bodies, w.colliders, w.softBodies, w.impulseJoints, w.multibodyJoints, w.ccdSolver);
     this.time += dt;
     this.tracker.update(
       this.time,
