@@ -19,8 +19,9 @@ export const system: System = {
   init(ctx) {
     const passport = new Passport(browserStorage());
     trackInspections(ctx.mode, passport);
-    new Menu(ctx, {
+    const menu = new Menu(ctx, {
       passport,
     });
+    ctx.mode.changes.on((mode) => { if (mode.name === "tour") menu.close(); });
   },
 };
