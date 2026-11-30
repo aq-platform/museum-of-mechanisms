@@ -56,6 +56,7 @@ export const stage: StageDefinition = {
     let left = 0;
     let right = 0;
     let carried = -1;
+    let returnZ = dock.z;
     const q = new Quaternion();
     const pose = (p: Vec3Like, yaw = 0, tip = 0): void => {
       q.setFromEuler(new Euler(0, yaw, tip));
@@ -81,7 +82,7 @@ export const stage: StageDefinition = {
         gate(0, false);
         gate(1, true);
       },
-      reset() { phase = "ready"; elapsed = 0; side = -1; left = 0; right = 0; carried = -1; },
+      reset() { phase = "ready"; elapsed = 0; side = -1; left = 0; right = 0; carried = -1; returnZ = dock.z; },
       step(dt) {
         elapsed += dt;
         if (phase === "ready") {
@@ -104,10 +105,18 @@ export const stage: StageDefinition = {
         } else if (phase === "release") {
           pose({ ...dock, z: dock.z - 0.55 * elapsed }, Math.PI);
           const marble = ctx.marbles().find((m) => m.id === carried);
-          if (!marble || marble.body.translation().z < -0.025) { phase = "return"; elapsed = 0; side *= -1; gate(1, true); }
+          if (!marble || marble.body.translation().z < -0.025) {
+            // Return from the release pose; jumping ahead sweeps the walls
+            // through the marble after it has crossed the exit port.
+            returnZ = dock.z - 0.55 * elapsed;
+            phase = "return"; elapsed = 0; side *= -1; gate(1, true);
+          }
         } else if (phase === "return") {
-          const s = smooth(Math.min(elapsed / 0.7, 1));
-          pose({ x: dock.x + (home.x - dock.x) * s, y: dock.y + (home.y - dock.y) * s, z: -0.08 + (home.z + 0.08) * s }, Math.PI * (1 - s));
+          // Withdraw straight off the outgoing rail before swinging sideways.
+          const withdraw = 0.15 * smooth(Math.min(elapsed / 0.1, 1));
+          const s = smooth(Math.min(Math.max((elapsed - 0.1) / 0.7, 0), 1));
+          pose({ x: dock.x + (home.x - dock.x) * s, y: dock.y + (home.y - dock.y) * s,
+            z: returnZ + withdraw + (home.z - returnZ - 0.15) * s }, Math.PI * (1 - s));
           if (s === 1) { phase = "ready"; elapsed = 0; carried = -1; gate(0, false); }
         }
       },
