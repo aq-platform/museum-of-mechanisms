@@ -55,6 +55,12 @@ function isEditable(target: unknown): boolean {
   return t.isContentEditable === true || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT";
 }
 
+/** A focused button or link activates on Space or Enter, so those keys are not shortcuts there. */
+function activatesOnKey(target: unknown, key: string): boolean {
+  const t = target as { tagName?: string } | null | undefined;
+  return (key === "Space" || key === "Enter") && (t?.tagName === "BUTTON" || t?.tagName === "A");
+}
+
 interface Slot {
   readonly info: ShortcutInfo;
   handler: KeyHandler | null;
@@ -96,6 +102,7 @@ export class Shortcuts {
     if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) return false;
     const key = normalizeKey(event.key);
     if (isEditable(event.target) && key !== "Escape") return false;
+    if (activatesOnKey(event.target, key)) return false;
     const handler = this.slots.get(key)?.handler;
     const fn = phase === "down" ? handler?.down : handler?.up;
     if (fn === undefined) return false;
