@@ -75,7 +75,6 @@ describe("filler stages", () => {
     }
   });
 
-  // This whole-machine regression took 28–34 s for 14,400 steps; leave room for CPU contention.
   it("carry every marble round every stage, M12 and M13 included, without losing or jamming one", async () => {
     const h = await createHeadlessMachine({ stages: fillerCircuit(), strings: fillerStrings() });
     h.rt.sim.run(120);
@@ -85,5 +84,5 @@ describe("filler stages", () => {
     expect(stats.portViolations).toEqual([]);
     for (const s of STAGES) expect(stats.passCounts[s.id], s.id).toBeGreaterThan(0);
     h.machine.physics.free();
-  }, 60_000);
+  });
 });

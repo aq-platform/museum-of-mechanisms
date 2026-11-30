@@ -11,8 +11,8 @@ const built = Object.values(import.meta.glob<StageModule>("../src/marble/stages/
 const strings = import.meta.glob("../src/strings/*.ts", { eager: true });
 
 describe("full circuit", () => {
-  // This 36,000-step integration run completed all assertions in 169 s under CPU contention.
-  // Give it its own budget; stage tests retain the 30 s default.
+  // 36,000 steps of the whole 30-stage world: about 50 s of wall time, most of it Rapier's own solver. It gets its own
+  // budget with room for a loaded machine; stage tests keep the 30 s default.
   it("runs the whole machine, real stages and fillers, for 5 simulated minutes without losing, jamming or mismatching a marble", async () => {
     const real = new Set(built.map((s) => s.id));
     const stages = fillerCircuit(built);
@@ -38,5 +38,5 @@ describe("full circuit", () => {
     }
     expect(stats.laps).toBeGreaterThanOrEqual(MARBLE_COUNT);
     h.machine.physics.free();
-  }, 240_000);
+  }, 120_000);
 });
