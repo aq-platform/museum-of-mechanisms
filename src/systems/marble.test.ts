@@ -1,16 +1,13 @@
 // @vitest-environment happy-dom
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AppContext } from "../core/boot";
 import { createRuntime } from "../core/runtime";
 import type { View } from "../core/view";
-import { installFakeCanvas } from "../../tests/exhibits/check";
 import { system } from "./marble";
-
-// Stage plates draw text to a canvas, which happy-dom does not have.
-beforeAll(installFakeCanvas);
 
 describe("marble system", () => {
   it("attaches the machine with its built stages, which hold the eleven magazine marbles of M30 and the one seated in M13", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => new Proxy({}, { get: () => () => ({ width: 10 }) })) as never);
     const rt = createRuntime({ search: "", stringModules: import.meta.glob("../strings/*.ts", { eager: true }), uiRoot: document.createElement("div") });
     const ctx: AppContext = { ...rt, view: {} as View };
     await system.init(ctx);
