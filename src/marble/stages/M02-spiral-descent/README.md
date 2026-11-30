@@ -9,13 +9,14 @@ rail falls 1.4 m, and leaves at 10.1 m. It passes when it has made three full tu
 | `geometry.ts` | The numbers: radius, slopes, overlaps, and the finished rail (`TRACK`) and cage (`CAGE`). |
 | `helix.ts` | Pure geometry: the plan (feed, S bend, helix, exit run), the height profile, the banking, the cage line. |
 | `M02.test.ts` | The rig and the physics/sound tests. |
+| `circuit.test.ts` | Five-minute loop with real M02 and fillers for the other 29 stages. |
 | `conformance.test.ts` | M02 ports, bilingual text, sound patch, shadows and textured materials. |
 
 ## The track
 
 From the entry port: a straight feed west, an S bend onto the helix, 3 3/4 turns (the helix is 0.1 m in radius; its axis is 0.5 m north
 of the exit port, so that it leaves the helix heading south on the tangent), then a straight exit run to the exit port. The rail is level
-at both ports and carries on, level, 0.12 m past each so that it overlaps the neighbour's rail. The rail is banked into the curves
+at both ports and carries on, level, 0.02 m past each so that it overlaps the neighbour's rail. The rail is banked into the curves
 for a marble at 0.9 m/s.
 
 An upper pair of rods, built with the same `addRail` helper on a centre line raised by two rail seats and 3 mm, closes the rail into a cage
@@ -36,7 +37,7 @@ from 0.2 m after the entry port to the exit port.
   under it. Marbles leave at 0.37 to 0.53 m/s.
 * **Hand-over.** The cage ends at the exit port, because a marble let out of it into open rail with a few hundredths of a metre
   per second of side spin climbs off the rods. The overlap puts the joint with the next stage's rail under a marble that is already
-  settled. Where the next stage's rail is not level and straight for the first 0.12 m the overlap is a short level stub in its way;
+  settled. Where the next stage's rail is not level and straight for the first 0.02 m the overlap is a short level stub in its way;
   `OVERLAP` in `geometry.ts` sets its length.
 
 ## The rig
@@ -61,3 +62,8 @@ shows M02's name and summary in both languages.
 
 Covered spec IDs: M02, R01, R07, R10, R14, R16, R17, R28, R30. The framework supplies the number plate, placard and pass counter;
 M02 supplies their bilingual text and its synthesized rolling/pass sounds.
+
+The port overlap is deliberately limited to 2 cm. A 12 cm horizontal inlet stub obstructed the rising approach of the M01 filler,
+letting marble 7 cross the port below and beside the rail and then fall from the feed. The five-minute circuit regression uses
+seed 2 and the framework's twelve initial marbles without repositioning or velocity overrides. It checks every stage's passes,
+completed laps, operating status, and absence of loss, stuck events and port-speed violations.

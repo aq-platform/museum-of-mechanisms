@@ -28,10 +28,10 @@ export const SPIRAL: SpiralParams = {
 };
 
 /**
- * The rail runs this far past each port, level and straight, so that the joint with the neighbouring stage's rail lies
- * under no marble that is still settling (a marble that crosses a joint of two rails sometimes hops).
+ * The rail runs this far past each port, level and straight, to bridge the joint with the neighbouring rail.
+ * Keep the overlap short: a longer horizontal stub obstructs a rising approach before the entry port.
  */
-export const OVERLAP = 0.12;
+export const OVERLAP = 0.02;
 /** Metres of cage left off the entry end, so that the marble arrives on the open standard rail. The cage ends at the exit port. */
 export const CAGE_MARGIN = 0.2;
 /** Play between the marble and the rods of the cage (m). A little more and a fast marble can climb out of it. */
