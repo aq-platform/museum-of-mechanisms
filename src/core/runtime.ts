@@ -4,6 +4,7 @@ import { NullBackend } from "../audio/null-backend";
 import { AudioEngine } from "../audio/engine";
 import type { AudioBackend } from "../audio/types";
 import { CAMERA, PLINTHS, VISITOR_START } from "../layout";
+import { DayNightState } from "./daynight-state";
 import { Emitter } from "./emitter";
 import { LightRig } from "./lights";
 import { Loading } from "./loading";
@@ -45,6 +46,7 @@ export interface Runtime {
   readonly audio: AudioEngine;
   readonly materials: Materials;
   readonly lights: LightRig;
+  readonly daynight: DayNightState;
   readonly tour: TourState;
   readonly marble: MarbleState;
   readonly loading: Loading;
@@ -116,6 +118,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
     audio: new AudioEngine(options.audioBackend ?? new NullBackend()),
     materials: new Materials(),
     lights,
+    daynight: new DayNightState(),
     tour: new TourState(),
     marble: new MarbleState(),
     loading: new Loading(),
