@@ -46,6 +46,9 @@ jobs:
             test-results/
           retention-days: 14
   browser-screenshot-suite:
+    # Owner decision 2026-11-30: the 30-job screenshot matrix runs only on main; PRs and the merge queue run the
+    # required checks (build and test, browser-smoke), so the org's runners are not saturated.
+    if: github.event_name == 'push'
     name: screenshots (${{ matrix.browser }}, ${{ matrix.shard }}/10)
     strategy:
       fail-fast: false
@@ -76,7 +79,7 @@ jobs:
   browser-screenshots:
     name: browser-screenshots
     needs: browser-screenshot-suite
-    if: always()
+    if: always() && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Require every browser and shard
