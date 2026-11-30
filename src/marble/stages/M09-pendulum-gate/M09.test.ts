@@ -10,6 +10,7 @@ import { createHeadlessMachine } from "../../harness";
 import { stageLayout } from "../../layout";
 import { validateStages } from "../../validate";
 import * as m09 from "../../../strings/M09";
+import { guardWalls } from "./colliders";
 import { GateMonitor, PENDULUM, pendulumFrame } from "./gate";
 import { stage } from "./index";
 import { createLoop } from "./return-loop";
@@ -60,6 +61,17 @@ describe("M09 definition", () => {
     expect(Math.abs(last.x - before.x)).toBeLessThan(1e-3);
     expect(last.z - before.z).toBeGreaterThan(0);
     for (const p of [...track.upper, ...rail]) expect(stage.volumes.some((v) => inBox(p, v)), JSON.stringify(p)).toBe(true);
+  });
+
+  it("guards both sides of the upper rail, so a marble that arrives with sideways speed cannot roll off before the tray", () => {
+    const last = track.upper[track.upper.length - 1] as { z: number };
+    const upperGuards = guardWalls(track).filter((w) => w.from.z <= last.z + 1e-9 && w.to.z <= last.z + 1e-9);
+    expect(upperGuards.filter((w) => w.from.x < layout.entry.position.x)).toHaveLength(track.upper.length - 1);
+    expect(upperGuards.filter((w) => w.from.x > layout.entry.position.x)).toHaveLength(track.upper.length - 1);
+    for (const w of upperGuards) {
+      expect(Math.min(w.from.z, w.to.z)).toBeGreaterThanOrEqual(-1e-9);
+      expect(Math.abs(w.from.x - layout.entry.position.x)).toBeLessThan(0.03);
+    }
   });
 
   it("hangs three pendulums over the gate straight, each with its tip just above the rods", () => {

@@ -24,24 +24,28 @@ export interface Wall {
   readonly halfThickness: number;
 }
 
-/** The guard strips: both sides of every segment of the lower rail except the last stretch into the exit. */
+/**
+ * The guard strips: both sides of every segment of the upper rail, which keep a marble that arrives with a little sideways
+ * speed from rolling off before the tray, and of the lower rail except the last stretch into the exit.
+ */
 export function guardWalls(track: Track): Wall[] {
   const walls: Wall[] = [];
-  const { lower } = track;
-  for (let i = 0; i + 1 < lower.length; i++) {
-    const a = lower[i] as Vec3Like;
-    const b = lower[i + 1] as Vec3Like;
-    const phi = Math.atan2(b.z - a.z, b.x - a.x);
-    const nx = -Math.sin(phi);
-    const nz = Math.cos(phi);
-    for (const side of [-1, 1]) {
-      walls.push({
-        from: { x: a.x + side * GUARD_OFFSET * nx, z: a.z + side * GUARD_OFFSET * nz },
-        to: { x: b.x + side * GUARD_OFFSET * nx, z: b.z + side * GUARD_OFFSET * nz },
-        y: (a.y + b.y) / 2 + 0.0005,
-        halfHeight: GUARD_HALF_HEIGHT,
-        halfThickness: GUARD_HALF_THICKNESS,
-      });
+  for (const path of [track.upper, track.lower]) {
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i] as Vec3Like;
+      const b = path[i + 1] as Vec3Like;
+      const phi = Math.atan2(b.z - a.z, b.x - a.x);
+      const nx = -Math.sin(phi);
+      const nz = Math.cos(phi);
+      for (const side of [-1, 1]) {
+        walls.push({
+          from: { x: a.x + side * GUARD_OFFSET * nx, z: a.z + side * GUARD_OFFSET * nz },
+          to: { x: b.x + side * GUARD_OFFSET * nx, z: b.z + side * GUARD_OFFSET * nz },
+          y: (a.y + b.y) / 2 + 0.0005,
+          halfHeight: GUARD_HALF_HEIGHT,
+          halfThickness: GUARD_HALF_THICKNESS,
+        });
+      }
     }
   }
   return walls;
