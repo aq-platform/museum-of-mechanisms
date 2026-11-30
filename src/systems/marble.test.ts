@@ -6,16 +6,16 @@ import type { View } from "../core/view";
 import { system } from "./marble";
 
 describe("marble system", () => {
-  it("attaches the machine with its built stages, which hold the eleven magazine marbles of M30 until M13 exists", async () => {
+  it("attaches the machine with its built stages, which hold the eleven magazine marbles of M30 and the one seated in M13", async () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => new Proxy({}, { get: () => () => ({ width: 10 }) })) as never);
     const rt = createRuntime({ search: "", stringModules: import.meta.glob("../strings/*.ts", { eager: true }), uiRoot: document.createElement("div") });
     const ctx: AppContext = { ...rt, view: {} as View };
     await system.init(ctx);
     expect(system.name).toBe("marble");
-    expect(rt.marble.marbles().map((m) => m.stage)).toEqual(Array(11).fill("M30"));
+    expect(rt.marble.marbles().map((m) => m.stage)).toEqual(["M13", ...Array(11).fill("M30")]);
     expect(rt.marble.lostCount()).toBe(0);
     // Reset all rebuilds the world with the marbles back in the magazine.
     rt.resetAll();
-    expect(rt.marble.marbles().map((m) => m.stage)).toEqual(Array(11).fill("M30"));
+    expect(rt.marble.marbles().map((m) => m.stage)).toEqual(["M13", ...Array(11).fill("M30")]);
   });
 });
