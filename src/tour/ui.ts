@@ -65,8 +65,9 @@ export class TourUi {
       }
       for (const speed of [1, 2, 4]) setAttr(controls.get(`speed${speed}`)!, "aria-pressed", String(rt.sim.timeScale === speed));
       const stop = rt.tour.currentStop;
-      const id = stop !== null && stop > 0 && stop <= 40 ? `E${String(stop).padStart(2, "0")}` : null;
-      let text = id === null ? rt.strings.ui(stop === 0 ? "tour.lobby" : stop === 73 ? "tour.finale" : "tour.overview") : `${id} — ${rt.strings.itemName(id)}${rt.registry.isOperating(id) ? "" : ` — ${rt.strings.ui("status.notOperating")}`}`;
+      const id = stop !== null && stop > 0 && stop <= 40 ? `E${String(stop).padStart(2, "0")}` : stop !== null && stop >= 42 && stop <= 71 ? `M${String(stop - 41).padStart(2, "0")}` : stop === 72 ? controller.followStage : null;
+      let text = id === null ? rt.strings.ui(stop === 0 ? "tour.lobby" : stop === 73 ? "tour.finale" : stop === 72 ? "tour.follow" : "tour.overview") : `${id} — ${rt.strings.itemName(id)}${rt.registry.isOperating(id) ? "" : ` — ${rt.strings.ui("status.notOperating")}`}`;
+      if (id?.startsWith("M")) text += ` — ${rt.strings.ui("marble.passes")}: ${rt.registry.passCount(id)}`;
       if (rt.tour.status === "finished") {
         const exhibits = new Set(rt.tour.log.filter((l) => l.subject?.startsWith("E") && l.operating).map((l) => l.subject)).size;
         const stages = STAGES.filter((s) => controller.operatingStages.has(s.id)).length;
