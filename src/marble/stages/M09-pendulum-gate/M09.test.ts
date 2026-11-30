@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { Mesh } from "three";
+import { Mesh, Vector3 } from "three";
 import type { Material, Object3D } from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fillerStrings } from "../../../../tests/fixtures/filler";
 import { NullBackend } from "../../../audio/null-backend";
 import { inBox } from "../../tracker";
@@ -10,7 +10,7 @@ import { createHeadlessMachine } from "../../harness";
 import { stageLayout } from "../../layout";
 import { validateStages } from "../../validate";
 import * as m09 from "../../../strings/M09";
-import { PENDULUM } from "./gate";
+import { GateMonitor, PENDULUM, pendulumFrame } from "./gate";
 import { stage } from "./index";
 import { createLoop } from "./return-loop";
 import { TRACK, buildTrack } from "./track";
@@ -132,6 +132,29 @@ describe("M09 look and sound (R07, R16, R17)", () => {
 });
 
 describe("M09 gate", () => {
+  it("checks marble crossings against the current pendulum pose before physics advances", async () => {
+    const h = await machine();
+    const root = h.rt.scene.getObjectByName("M09") as Object3D;
+    const frame = pendulumFrame(buildTrack());
+    const observations = vi.spyOn(GateMonitor.prototype, "update");
+    try {
+      for (let step = 0; step < 120; step++) {
+        h.rt.sim.sync(() => true);
+        const offsets = frame.pivots.map((_, i) => {
+          const arm = root.getObjectByName(`pendulum ${i + 1}`) as Object3D;
+          const tip = new Vector3(0, -PENDULUM.length, 0).applyQuaternion(arm.quaternion);
+          return tip.x * frame.dz - tip.z * frame.dx;
+        });
+        h.rt.sim.stepN(1);
+        const measured = observations.mock.lastCall?.[1];
+        expect(measured).toBeDefined();
+        offsets.forEach((offset, i) => expect(measured?.[i]).toBeCloseTo(offset, 7));
+      }
+    } finally {
+      observations.mockRestore();
+    }
+  });
+
   it("passes at least 50 marbles, none lost or stuck, within its transit budget, in under 30 s of wall time", async () => {
     const started = performance.now();
     const h = await machine();

@@ -89,18 +89,20 @@ export const stage: StageDefinition = {
             ctx.rt.audio.impulse(at(i), { preset: "tick", pitch: TICK_PITCHES[i] as number, gain: 0.35 });
           }
         });
-        previousTips = tips;
+        // Marble positions still belong to the completed physics step. The
+        // kinematic targets above take effect only when the world advances.
         monitor.update(
           ctx.marbles().map((m) => {
             const p = m.body.translation();
             const v = m.body.linvel();
             return { id: m.id, position: p, speed: Math.hypot(v.x, v.y, v.z) };
           }),
-          tips,
+          previousTips,
           (i) => {
             ctx.rt.audio.impulse(at(i), { preset: "clank", pitch: TICK_PITCHES[i] as number, gain: 0.6 });
           },
         );
+        previousTips = tips;
       },
       sync() {
         view.pose(time, phase);
