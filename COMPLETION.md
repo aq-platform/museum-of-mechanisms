@@ -1,9 +1,11 @@
 # Completion status
 
-This report covers the assigned tour work (T00–T41, T73; related R11, R21,
-R29 and R30). Other implementations are recorded conservatively, without
-claiming a full museum acceptance audit. Stage/follow shots T42–T72 are outside
-this assignment. Tour tests use pure geometry and happy-dom without a renderer.
+This update covers the assigned stage and follow tour work, **T42–T72**,
+including the T41 handoff needed to synchronize M01. The earlier exhibit and
+cross-cutting statuses below are retained without a new full-museum audit.
+Tour evidence is headless geometry and the physics harness with test-only
+fillers; production M01–M30 implementations are still absent. Rendered
+occlusion and GPU performance have not been checked.
 
 | ID | Status | Evidence |
 | --- | --- | --- |
@@ -119,37 +121,37 @@ this assignment. Tour tests use pure geometry and happy-dom without a renderer.
 | T39 | Done | src/tour/geometry.test.ts and controller.test.ts: framing, clearance, route order, dwell, motion limits, replay; ui.test.ts: controls and captions. |
 | T40 | Done | src/tour/geometry.test.ts and controller.test.ts: framing, clearance, route order, dwell, motion limits, replay; ui.test.ts: controls and captions. |
 | T41 | Done | src/tour/geometry.test.ts and controller.test.ts: framing, clearance, route order, dwell, motion limits, replay; ui.test.ts: controls and captions. |
-| T42 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T43 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T44 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T45 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T46 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T47 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T48 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T49 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T50 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T51 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T52 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T53 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T54 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T55 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T56 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T57 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T58 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T59 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T60 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T61 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T62 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T63 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T64 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T65 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T66 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T67 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T68 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T69 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T70 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T71 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
-| T72 | Not done | Stage/follow tour stops are outside the assigned T00–T41/T73 scope. |
+| T42 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T43 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T44 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T45 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T46 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T47 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T48 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T49 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T50 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T51 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T52 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T53 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T54 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T55 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T56 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T57 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T58 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T59 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T60 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T61 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T62 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T63 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T64 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T65 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T66 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T67 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T68 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T69 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T70 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T71 | Done | src/tour/marble.test.ts: full reservation framed at 4:3 and 16:9; filler-harness dwell ≥5 s and marble observed within 20 s. |
+| T72 | Done | src/tour/marble.test.ts: one selected marble visits M01–M30 in order, projected at both aspects, loss ≤1 s, live captions, camera clearance/speed/rotation limits. |
 | T73 | Done | src/tour/geometry.test.ts and controller.test.ts: framing, clearance, route order, dwell, motion limits, replay; ui.test.ts: controls and captions. |
 | R01 | Partial | Existing shared/exhibit infrastructure; requirement across all 70 items not audited in this assignment. |
 | R02 | Partial | Existing shared/exhibit infrastructure; requirement across all 70 items not audited in this assignment. |
@@ -189,15 +191,15 @@ No additional item-level failures are asserted without an audit.
 
 ## Verification for this assignment
 
-- `npm run build -- --outDir /tmp/aq-dist --emptyOutDir`: passed type checking and production build; Vite reports its bundle-size warning. Build output stayed outside the worktree.
-- `npm test -- --testTimeout=120000`: all 89 test files and 772 tests passed. This runs the complete suite with a longer per-test allowance; no test assertions were changed for the allowance.
-- `npm test -- src/tour/geometry.test.ts`: 3 tests passed, covering all 40 assembled/exploded limits at both aspect ratios, orbit and clearance, the balcony slab, and whole-machine overview/finale projection.
-- `npm test -- tests/circuit.test.ts`: 1 test passed with the repository's original 30-second allowance (26.90 seconds total command duration).
-- `npm test -- src/tour/ui.test.ts -t 'URL launch'`: 1 test passed, 3 intentionally filtered out; verifies the final opening direction, record layers, translated captions and hook.
-- The initial `npm test` run had 770 passing tests and 2 failures: the new Escape integration test lacked the repository's happy-dom canvas mock, and the existing circuit test exceeded 30 seconds while other checks were running. The canvas mock was added; the complete rerun and the circuit's separate run passed.
-- `npm test -- src/tour/ui.test.ts -t 'Escape hands'` initially failed for that same missing canvas mock; it passed afterward as part of the tour and complete suites.
-- No rendered-browser, GPU performance or full-museum acceptance audit was run. Git metadata is absent; new-file diffs and modified source were reviewed directly.
+- `npm run build -- --outDir /tmp/aq-dist --emptyOutDir`: passed type checking and production build. Vite retains its bundle-size warning. Output and dependencies are under `/tmp`.
+- `npm test -- src/tour/marble.test.ts`: 2 tests passed, including the full filler circuit, stage dwell observations, the M01 entry handoff, one-marble circuit projection, captions and camera limits.
+- `npm test -- src/tour/controller.test.ts`: 2 tests passed, covering route order, dwell, clearance, speed/rotation, reduced motion, honest operating logs, full duration and deterministic replay.
+- Initial `npm test`: 786 passed; 2 wall-clock timeouts (the existing circuit test exceeded 30 s and the new tour harness exceeded 120 s). No assertion failure was reported. The new tour test now allows 300 s of wall time; all simulated dwell/visibility/motion assertions are unchanged. Final rerun with `npm test -- --testTimeout=120000`: all 92 files and 788 tests passed (703.76 s). This final run includes the published layout view angles and the unchanged simulation-time assertions.
+- Earlier focused runs failed on a one-step-short dwell, route duration and missed trains; these drove the dwell correction and arrival-aware approach timing. Commands included `npm exec -- vitest run src/tour/marble.test.ts src/tour/controller.test.ts src/tour/ui.test.ts`, `npm test -- src/tour/controller.test.ts src/tour/ui.test.ts`, `npm test -- src/tour/marble.test.ts src/tour/controller.test.ts` and repeated `npm test -- src/tour/marble.test.ts` runs. The final complete suite checks the final source.
+- Pre-install `npx tsc --noEmit` and `npx vitest run src/tour/marble.test.ts src/tour/controller.test.ts src/tour/ui.test.ts` failed before locked dependencies were available. `npm ci --prefix /tmp/aq-deps --cache /tmp/aq-npm-cache` succeeded. `npm exec -- tsc --noEmit` also caught missing runtime options in a temporary planning diagnostic, which was corrected and removed.
+- Approach timing waits for live entry-port arrivals before the framed dwell, bounded by the layout's worst-case lap. The framed stop itself remains capped at 20 s. Missing stages retain their honest non-operating dwell. T72 waits for an M01 entry and finishes at the selected marble's return from M30.
+- No rendered-browser occlusion, GPU performance or full-museum audit was run. Production stages remain separate work. Git metadata is absent; modified source and available before/after diffs were reviewed directly. No commit, push or result-client submission was made.
 
-Totals: Done: 43, Partial: 69, Not done: 62.
+Totals: Done: 74, Partial: 69, Not done: 31.
 
 Work is incomplete
