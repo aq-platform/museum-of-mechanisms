@@ -113,24 +113,44 @@ it.each([[false, false], [true, false], [false, true], [true, true]])("walks 50 
   } finally { world.free(); }
 });
 
-it("restarts a marble stopped behind the inlet gate without trapping it at the rail bend", async () => {
+it.each([false, true])("restarts a marble stopped behind the inlet gate without trapping it at the rail bend (first plate busy: %s)", async (busy) => {
   const h = await isolated();
   try {
     const gate = h.rt.scene.getObjectByName("M15 inlet gate")!;
+    if (busy) {
+      const leading = createMarbleBody(h.rapier, h.machine.physics, { x: -2.66, y: 4.77, z: -0.375 });
+      h.marbles.push({ id: 8, body: leading, entered: 0, steps: new Set() });
+      h.rt.sim.run(0.25);
+      expect(h.instance.metrics?.()["activePlates"]).toBe(1);
+      h.instance.sync?.();
+      expect(gate.position.y).toBeCloseTo(4.79);
+    }
     // Marble 9 in the M09 circuit settled here after hitting the closed gate.
     // Start at rest to check that lowering the gate needs no following marble.
-    const body = createMarbleBody(h.rapier, h.machine.physics, { x: gate.position.x + 0.02, y: 4.775, z: -0.375 });
+    const body = createMarbleBody(h.rapier, h.machine.physics, { x: -2.58, y: 4.775, z: -0.375 });
     h.marbles.push({ id: 9, body, entered: 0, steps: new Set() });
     let exited = false;
     for (let tick = 0; tick < 120 * stageLayout("M15").budget; tick++) {
       h.rt.sim.stepN(1);
-      if (body.translation().x < stage.exit.position.x) {
+      const at = body.translation();
+      if (busy && tick === 23) {
+        // A stopped arrival must wait while the first plate is lifted.
+        expect(at.x).toBeCloseTo(-2.58, 2);
+        h.instance.sync?.();
+        expect(gate.position.x).toBeCloseTo(-2.6);
+        expect(gate.position.y).toBeCloseTo(4.79);
+      }
+      if (at.x < stage.exit.position.x) {
         const v = body.linvel();
+        expect(Math.abs(at.z - stage.exit.position.z)).toBeLessThan(0.04);
+        expect(Math.abs(at.y - stage.exit.position.y)).toBeLessThan(0.05);
+        expect(-v.x).toBeGreaterThanOrEqual(0.3);
         expect(Math.hypot(v.x, v.z)).toBeGreaterThanOrEqual(0.3);
         expect(Math.hypot(v.x, v.z)).toBeLessThanOrEqual(0.8);
         exited = true;
         break;
       }
+      expect(stage.volumes.some((v) => inBox(at, v)), JSON.stringify(at)).toBe(true);
     }
     expect(exited, JSON.stringify({ at: body.translation(), v: body.linvel() })).toBe(true);
   } finally { h.machine.physics.free(); }
