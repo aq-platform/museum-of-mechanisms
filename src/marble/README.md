@@ -20,6 +20,7 @@ Coordinates are metres, x east, z south, y up, as everywhere. The machine lives 
 | `tracker.ts` | Pure bookkeeping: current stage, passes, lost, stuck. |
 | `plate.ts` | The brass number plate, placard and pass counter. |
 | `validate.ts` | The stage contract, checked when the machine is built. |
+| `layout.ts` | The plan of the whole machine: each stage's volumes, ports, hold zones, time budget, worst-case arrival and capacity, and where to view it from. Stages build inside it; they do not change it. |
 | `harness.ts`, `rapier.ts` | Headless runs for tests; loading the deterministic Rapier. |
 
 ## A stage definition

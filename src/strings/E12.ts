@@ -1,0 +1,58 @@
+const placardEn =
+  "A screw meets a toothed wheel. Each turn of the worm moves the wheel on by one tooth for every thread the worm has, so thirty teeth and one thread give a reduction of thirty to one. The thread is so shallow that friction wins when the wheel pushes back: push the wheel and nothing moves, because the worm will not be turned by it. That lock holds loads in hoists and gates. Switch the drive side to try it.";
+const placardEs =
+  "Un tornillo engrana con una rueda dentada. Cada vuelta del tornillo sin fin hace avanzar la rueda un diente por cada filete que tenga, de modo que treinta dientes y un filete dan una reducción de treinta a uno. El filete es tan poco inclinado que el rozamiento vence cuando la rueda empuja: si la empujas, nada se mueve, porque no puede girar el tornillo. Ese bloqueo sostiene cargas en polipastos y compuertas. Cambia el lado motriz para probarlo.";
+
+export const en = {
+  name: "Worm drive",
+  placard: placardEn,
+  origin: "Worm gearing attributed to Archimedes, 3rd century BC; later used in hoists, gates and tuning pegs",
+  era: "3rd century BC to today",
+  summary: "A worm with one to four threads turns a 30-tooth wheel by teeth over threads, and the wheel cannot turn it back.",
+  "control.drive": "Driven side",
+  "control.starts": "Worm threads",
+  "control.inputSpeed": "Input speed",
+  "control.inputTorque": "Input torque",
+  "option.drive.worm": "Turn the worm",
+  "option.drive.wheel": "Push the wheel",
+  "readout.reduction": "Reduction",
+  "readout.wormSpeed": "Worm speed",
+  "readout.wheelSpeed": "Wheel speed",
+  "readout.outputTorque": "Wheel torque",
+  "readout.leadAngle": "Thread lead angle",
+  "readout.efficiency": "Efficiency",
+  "part.worm": "Worm",
+  "part.wheel": "Worm wheel",
+  "part.wormShaft": "Worm shaft",
+  "part.wheelShaft": "Wheel shaft",
+  "part.bearingBlocks": "Bearing blocks",
+  "part.thrustBearing": "Thrust bearing",
+  "part.casing": "Glass case",
+};
+
+export const es: Record<keyof typeof en, string> = {
+  name: "Tornillo sin fin",
+  placard: placardEs,
+  origin: "Engranaje de tornillo sin fin atribuido a Arquímedes, siglo III a. C.; usado después en polipastos, compuertas y clavijas de afinación",
+  era: "Del siglo III a. C. a hoy",
+  summary: "Un tornillo de uno a cuatro filetes mueve una rueda de 30 dientes con relación dientes entre filetes, y la rueda no puede moverlo.",
+  "control.drive": "Lado motriz",
+  "control.starts": "Filetes del tornillo",
+  "control.inputSpeed": "Velocidad de entrada",
+  "control.inputTorque": "Par de entrada",
+  "option.drive.worm": "Girar el tornillo",
+  "option.drive.wheel": "Empujar la rueda",
+  "readout.reduction": "Reducción",
+  "readout.wormSpeed": "Velocidad del tornillo",
+  "readout.wheelSpeed": "Velocidad de la rueda",
+  "readout.outputTorque": "Par en la rueda",
+  "readout.leadAngle": "Ángulo de avance del filete",
+  "readout.efficiency": "Rendimiento",
+  "part.worm": "Tornillo sin fin",
+  "part.wheel": "Rueda dentada",
+  "part.wormShaft": "Eje del tornillo",
+  "part.wheelShaft": "Eje de la rueda",
+  "part.bearingBlocks": "Bloques de cojinete",
+  "part.thrustBearing": "Cojinete de empuje",
+  "part.casing": "Vitrina",
+};

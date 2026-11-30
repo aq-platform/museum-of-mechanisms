@@ -15,9 +15,11 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `layout.ts` | Plan of the building: halls, plinths, size limits, rotunda, mezzanine, stairs, camera numbers. |
 | `core/` | Simulation, registry, rng, params, mode, units, strings, shortcuts, UI layers, materials, generated textures, lights, text textures, hook, boot. |
 | `audio/` | `AudioEngine`, the WebAudio backend and the recording null backend. |
+| `building/` | The museum building and the visitor: collision world, waypoint graph, walking body, generated textures, shell and fixtures, day and night. Pure parts run in Node. |
 | `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
 | `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
-| `systems/` | One module per system: `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. Later tickets add the rest. |
+| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`, `display.ts` adds the quality selector, fps counter and screenshot, `interface.ts` (Inspect, minimap, directory board). Later tickets add the rest. |
+| `interface/` | Inspect camera and controls, the minimap, the directory board and the walk-to helper: see "Inspect, minimap and directory" below. |
 | `strings/` | `ui.ts` and one file per item. |
 | `lib/parts/` | Shared parts: involute gears, rods and pins, springs, chains, the live plot. |
 
@@ -37,9 +39,10 @@ export const system: System = {
 };
 ```
 
-`AppContext` is the `Runtime` plus `view` (`view.renderer`). A module with no `system` export throws.
-Each system's `init` is tracked with `ctx.loading.begin(name)`, so the loading screen (R18) reads
-`ctx.loading.progress` (0–1), `ctx.loading.current` and `ctx.loading.changes`.
+`AppContext` is the `Runtime` plus `view` (`view.renderer`, `view.viewport`, `view.capture()`). A module with no `system` export throws.
+Boot registers every system's `init` with `ctx.loading.begin(name)` before running the first, so the loading screen (R18) reads
+`ctx.loading.progress` (0–1), `ctx.loading.current` (the earliest unfinished item) and `ctx.loading.changes`.
+After the last `init`, `view.start()` draws the first frame, the loading screen is removed, and only then does `ready` become true.
 
 ## Runtime (`core/runtime.ts`)
 
@@ -48,8 +51,8 @@ Each system's `init` is tracked with `ctx.loading.begin(name)`, so the loading s
 | Field | Purpose |
 | --- | --- |
 | `params` | Parsed URL parameters. |
-| `quality` | `QUALITY_SETTINGS[params.quality]`: `shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`. Low has no shadows (R15). |
-| `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `tour`, `marble`, `loading` | Described below. |
+| `quality` | `QualityControl`: `level`, `settings` (`shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`), `set(level)`, `changes`. Starts at `?quality=`; low has no shadows (R15). See Quality below. |
+| `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `tour`, `marble`, `loading`, `visitor` | Described below. |
 | `scene`, `camera` | The shared `THREE.Scene` and the 60° vertical FOV `PerspectiveCamera`, placed at `VISITOR_START`. |
 | `frames` | `Emitter<{dt, frame}>`, emitted once per rendered frame after the simulation steps and before drawing. Camera control and per-frame UI hook in here. |
 | `resetAll()` | R22. Same as `sim.resetAll()`. |
@@ -233,6 +236,91 @@ The scene owns `LIGHT_BUDGET.spots` (8) spotlights from the start, of which the 
 lists the ids). The count of lights and of shadow casters never changes while running, so shaders never recompile. **Exhibits
 never create lights.** Exhibit meshes should set `castShadow = true`, and plinths and floors `receiveShadow = true`.
 
+## The building and Free roam (`building/`, `systems/building.ts`, `systems/player.ts`)
+
+Covers spec section 3 (building, Free roam, day and night) and R17, R20, R22 for the building.
+
+**Scene.** `systems/building.ts` (order -20) builds into `rt.scene`: a floor for the rotunda (`compass-star`), the lobby
+(`stone-slabs`) and each hall (`herringbone-parquet`, `diamond-plate`, `blueprint-grid`, `brick-basketweave`,
+`ivory-checker`), all drawn at run time (`building/patterns.ts`); walls with a wall style per space; the rotunda with six
+doorways, a 5 m mezzanine slab with two stairwells, railings, two staircases and a glass dome with steel ribs; a roof with
+skylights over each hall; a title sign hanging in each doorway (re-drawn when the language changes); wall lamps; and tall
+lobby doors. Plinths use the shared `wood` and `brass` materials, stairs and ribs `steel`, glass `glass`.
+
+**Mounting an exhibit.** Every plinth has a group named `mount:E07` (one per exhibit) at the centre of the plinth top. Its
+frame is the plinth's: local +x runs along the hall (the plinth's depth), +z across it (its width), +y is up. Add the
+exhibit's meshes to it (`rt.scene.getObjectByName("mount:E07")`), within the exhibit's `sizeLimit`. The plinth itself is
+`plinth:E07`. Meshes under `mount:*` block a click-to-move ray (see below) but do not collide: collision uses the plinth and
+the assembled size limit.
+
+**Lights.** `Lighting` (`building/daynight.ts`) adds a hemisphere light, a sun and 3 lamp point lights once, none shadow
+casting. With the 8 spotlights of `rt.lights` that is 13 lights, always; day and night change intensity and colour only.
+The lamp lights follow the lamps nearest the camera. `scene.background` and `scene.environmentIntensity` follow the time of
+day. A button in the `daynight` UI layer (bottom left) toggles it; it is a real `<button>`, so it takes keyboard focus.
+
+**The visitor** (`rt.visitor`, `building/visitor.ts`, no renderer needed):
+
+```ts
+rt.visitor.pose            // { x, y (feet), z, yaw, pitch }; the camera eye is y + 1.7
+rt.visitor.update(dt, { forward, strafe })   // real seconds; WASD input, each axis -1..1
+rt.visitor.walkTo({ x, z, y? }, { face? })   // false if no route or still falling; y 5 for the mezzanine, default the floor
+rt.visitor.walkToExhibit("E07")              // stands in front of the plinth and turns to face it
+rt.visitor.walking, .destination, .cancelWalk(), .walkEnded (Emitter<{ arrived }>)
+rt.visitor.enterAt({ x, z, eyeY, yaw, pitch? })   // any pose; the visitor falls to the floor below
+rt.visitor.look(dYaw, dPitch), .reset()
+```
+
+* The body is 0.28 m in radius and 1.8 m tall; it steps up 0.45 m and walks 3 m/s. A frame is clamped to 0.1 s and split into
+  steps of at most 1/60 s, so nothing is skipped. Free roam runs on real time, not on the simulation time scale.
+* `enterAt` is how the tour or Inspect hands over: a pose in mid-air falls (9.81 m/s²) onto the highest floor below it, a pose
+  outside the building moves to the nearest point inside, and a pose in a plinth or wall is pushed out. The player system calls
+  it with the camera's pose whenever the mode becomes `free`.
+* `reset()` (called by `resetAll`) returns the visitor to `VISITOR_START`.
+
+**Collision world** (`building/world.ts`): 2.5D. Obstacles are capsules (walls, railings, the machine volume) and boxes
+(plinths) with a height range; floors are the ground, the mezzanine and the two stair ramps. A visitor cannot leave the
+building, pass a wall, plinth (its assembled size-limit footprint), railing or the reserved machine cylinder, fall off the
+mezzanine, or fall into a stairwell. The rotunda doorway lintels block only the mezzanine, so the halls stay open to the floor.
+`getWorld()` gives the shared instance: `support(x, z, feetY)`, `resolve`, `blocked`, `clampInside`, `segmentWalkable`.
+
+**Waypoint graph** (`building/graph.ts`): `getGraph()` links floor-ring, mezzanine-ring, doorway, hall-aisle, stair and
+per-plinth nodes (`E07` is the standing spot 3.25 m from the plinth in the middle of its clear camera arc, `visitPoint`)
+whenever the straight leg between them can be walked. `findPath(from, to)` returns the points to walk through, or null. The
+minimap and the tour use `rt.visitor.walkTo` for walking and `getGraph()` for node positions; it reaches every plinth and
+the whole mezzanine (tested).
+
+**Free roam input** (`systems/player.ts`): `W A S D` walk (bound with `shortcuts.bind`), dragging the pointer turns the view,
+and a short press without a drag walks to the floor point under the pointer. The nearest mesh under the pointer must be a
+floor (`userData.walkable`); a click on a wall, an exhibit or glass does nothing. Any WASD key press ends a walk.
+
+## Inspect, minimap and directory (`interface/`, `systems/interface.ts`)
+
+Covers the visitor's way around: Inspect, R09 (minimap), R10 (directory board) and the list of the 70 items that R12 and R28
+can share. The system starts at order 20, after the exhibits and the marble machine have registered, and reads
+`rt.registry` live: `itemRows(rt)` (`interface/items.ts`) is the 70 items in catalog order with `name`, `summary` (the
+`summary` key of the item's strings file, null while it has none) and `status` (`running`, `paused`, `notOperating`). An item
+that has not been built is not operating and has no object anywhere; it appears as soon as it registers.
+
+* **Inspect** (`rt.mode.inspect(id)`, `?exhibit=`, `?stage=`, `goTo`). The camera takes its view of the item when the mode
+  starts (no flight through the building) and orbits it: drag, the wheel, or the buttons of the bottom toolbar (all native
+  buttons, so the keyboard reaches them). An exhibit is orbited only inside its plinth's clear arc (`Plinth.view`: arc, distance
+  range) with the camera at most 0.3 m below the ceiling, so it never meets a wall or a neighbour (`interface/focus.ts`, tested
+  for all 40). A stage is orbited around its bounding sphere from the registry, kept outside the machine and inside the
+  mezzanine railing; a stage not built yet is looked at as the whole machine. An exhibit shows its own panel (docked); a
+  stage shows a card with its placard, pass count and status. `Escape` (bound here) returns to Free roam from Inspect and from
+  the tour, and the visitor lands where the camera was.
+* **Minimap** (`interface/minimap.ts`). The building outline, 40 exhibit markers at their plinths, 30 stage markers and the
+  visitor (position and facing). Every marker is a button whose colour follows its status; activating it calls the walker.
+  Stage markers sit where the visitor will stand: `stageStation(id)` (`interface/stations.ts`), 30 floor stations round the
+  machine, two rings between the machine and the railing. The map hides during the tour.
+* **Walking** (`interface/walk.ts`). `createWalker(rt).go(id)` walks to an exhibit (`visitor.walkToExhibit`) or a stage
+  station (`visitor.walkTo`, facing the stage). From Inspect or the tour it first switches to Free roam and starts the walk on
+  the first frame the visitor is standing.
+* **Directory board** (`interface/directory.ts`, plan in `layout.ts` `DIRECTORY_BOARD`). A board on the lobby's left wall,
+  ahead of the start position, drawn from the registry (status colour and glyph for each of the 70 items; redrawn only when a
+  status or the language changes). Within `panelRange` of it in Free roam the directory panel opens: every item with its
+  summary, status and a Walk there button. The tour can frame the board from `DIRECTORY_BOARD`; the panel is hidden during the tour.
+
 ## Part library (`lib/parts/`)
 
 Shared mechanical parts, so exhibits do not each write their own. Import from `lib/parts` (`index.ts`). Parts take a
@@ -271,3 +359,21 @@ xy plane.
 
 Co-located `*.test.ts` in `src/` and anything in `tests/**/*.test.ts` run under `vitest run`. Keep each test under its budget
 (a stage test under 30 s of wall time); fast-forward with `sim.run` or `sim.stepN`, never real time.
+
+## Quality, loading screen, resize, screenshot and fps (R15, R18, R19, R24)
+
+* **Quality (`core/quality.ts`).** `rt.quality.set("low" | "medium" | "high")` switches while running. Low turns shadows off:
+  `renderer.shadowMap.enabled` and the light rig's shadow casters (`lights.applyQuality`); medium and high use 1024 and 2048 shadow maps.
+  Switching rebuilds materials once; it adds and removes no light. The pixel-ratio cap follows the level (1, 1.5, 2). `antialias` is
+  fixed when the renderer is created, so it follows the level at load only. `systems/display.ts` adds a labelled quality `<select>`
+  in the `display` UI layer.
+* **Loading screen (`core/loading-screen.ts`).** An opaque full-window cover (not a UI layer, so `?record=1` does not hide it) with a
+  `role="progressbar"`, created before the canvas and removed after the first complete frame. Its progress never goes backwards.
+  Register any asset work with `ctx.loading.begin(label)` inside `init`.
+* **Resize and density (`core/viewport.ts`).** `view.viewport.size` is `{ width, height, pixelRatio, aspect }` in CSS pixels; `view.viewport.changes`
+  emits on window resize, on a change of `devicePixelRatio` (moving between displays) and on a quality change. The ratio is
+  `min(devicePixelRatio, quality cap)`, lowered so the drawing buffer stays within 3840×2160 pixels. Designed for 1280×720 to 3840×2160;
+  UI uses viewport-relative sizes.
+* **Screenshot (`P`) and fps (`F`).** `systems/display.ts` binds both reserved keys. `P` draws the scene and saves the canvas as
+  `museum-YYYYMMDD-HHMMSS.png` (the UI is not included). `F` shows or hides a counter averaged over 0.5 s of real time (`core/fps.ts`).
+  Both keys work with `?record=1`, though the counter is hidden there.

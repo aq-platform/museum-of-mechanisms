@@ -1,0 +1,58 @@
+const placardEn =
+  "Two pairs of gears turn one shaft into another. Each tooth is cut as an involute, the curve a taut string traces as it unwinds from a circle, so teeth roll against each other instead of rubbing. Choose the teeth on each gear: the output speed is the input speed times the teeth of the drivers over the teeth of the driven gears. Open the cutaway to see the pitch circles.";
+const placardEs =
+  "Dos pares de engranajes pasan el giro de un eje a otro. Cada diente tiene perfil de involuta, la curva que traza un hilo tenso al desenrollarse de un círculo, así que los dientes ruedan unos sobre otros sin rozar. Elige los dientes de cada rueda: la velocidad de salida es la de entrada por los dientes de las motrices entre los de las conducidas. Abre el corte para ver los círculos primitivos.";
+
+export const en = {
+  name: "Spur gear train",
+  placard: placardEn,
+  origin: "Gear trains of the Antikythera mechanism; the involute tooth studied by Leonhard Euler in Berlin",
+  era: "About 100 BCE to 1765",
+  summary: "Four involute gears in two meshes give the speed ratio of the inverse tooth counts, and the teeth never touch.",
+  "control.teethA": "Teeth on input gear A",
+  "control.teethB": "Teeth on gear B",
+  "control.teethC": "Teeth on pinion C",
+  "control.teethD": "Teeth on output gear D",
+  "control.inputSpeed": "Input speed",
+  "readout.speedRatio": "Output over input speed",
+  "readout.outputSpeed": "Output speed",
+  "readout.pitchLineSpeed": "Speed at the pitch circle",
+  "readout.centreDistanceAB": "Shaft spacing A to B",
+  "readout.centreDistanceCD": "Shaft spacing C to D",
+  "readout.toothOverlaps": "Overlapping tooth samples",
+  "part.inputGear": "Input gear A",
+  "part.middleGear": "Gear B",
+  "part.middlePinion": "Pinion C",
+  "part.outputGear": "Output gear D",
+  "part.countershaft": "Countershaft",
+  "part.frame": "Frame",
+  "part.casing": "Glass case",
+  "part.pitchCircles": "Pitch circles",
+};
+
+export const es: Record<keyof typeof en, string> = {
+  name: "Tren de engranajes rectos",
+  placard: placardEs,
+  origin: "Trenes de engranajes del mecanismo de Anticitera; el diente de involuta estudiado por Leonhard Euler en Berlín",
+  era: "Hacia 100 a. C. a 1765",
+  summary: "Cuatro engranajes de involuta en dos pares dan la relación de velocidad inversa a los dientes, y los dientes nunca se tocan.",
+  "control.teethA": "Dientes del engranaje de entrada A",
+  "control.teethB": "Dientes del engranaje B",
+  "control.teethC": "Dientes del piñón C",
+  "control.teethD": "Dientes del engranaje de salida D",
+  "control.inputSpeed": "Velocidad de entrada",
+  "readout.speedRatio": "Velocidad de salida entre entrada",
+  "readout.outputSpeed": "Velocidad de salida",
+  "readout.pitchLineSpeed": "Velocidad en el círculo primitivo",
+  "readout.centreDistanceAB": "Distancia entre ejes A y B",
+  "readout.centreDistanceCD": "Distancia entre ejes C y D",
+  "readout.toothOverlaps": "Muestras con dientes solapados",
+  "part.inputGear": "Engranaje de entrada A",
+  "part.middleGear": "Engranaje B",
+  "part.middlePinion": "Piñón C",
+  "part.outputGear": "Engranaje de salida D",
+  "part.countershaft": "Eje intermedio",
+  "part.frame": "Bastidor",
+  "part.casing": "Vitrina",
+  "part.pitchCircles": "Círculos primitivos",
+};

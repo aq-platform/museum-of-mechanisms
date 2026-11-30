@@ -127,10 +127,15 @@ export interface Staircase {
 }
 
 const STAIR_RUN = 8.2;
+/**
+ * Distance of each staircase's centreline from the origin. The stairs sit toward the wall side of the
+ * balcony, so a visitor on the mezzanine can still walk past them between the railing and the stairwell.
+ */
+const STAIR_CENTRE_RADIUS = 16.4;
 
 function staircase(id: string, angleDeg: number): Staircase {
   const a = deg(angleDeg);
-  const mid = (MEZZANINE.railingRadius + MEZZANINE.outerRadius) / 2;
+  const mid = STAIR_CENTRE_RADIUS;
   const tx = -Math.sin(a);
   const tz = Math.cos(a);
   const cx = mid * Math.cos(a);
@@ -334,4 +339,31 @@ export function plinthOf(id: string): Plinth | undefined {
 export const VISITOR_START = (() => {
   const p = hallToWorld(LOBBY, LOBBY_U_MAX - 4, 0);
   return { x: p.x, y: CAMERA.eyeHeight, z: p.z, yaw: Math.atan2(p.x, p.z) };
+})();
+
+/**
+ * The lobby directory board (R10): hung on the lobby's left wall (the side with positive `v`), a little ahead of the
+ * visitor's start so that it is in view when the museum opens. Its face looks toward the middle of the lobby.
+ */
+export const DIRECTORY_BOARD = (() => {
+  const u = 30;
+  const width = 5.6;
+  const height = 2.8;
+  /** Height of the board's centre above the floor. */
+  const centreY = 2.3;
+  const wall = LOBBY.halfWidth;
+  const p = hallToWorld(LOBBY, u, wall);
+  return {
+    u,
+    width,
+    height,
+    centreY,
+    /** Where the board meets the wall. */
+    x: p.x,
+    z: p.z,
+    /** Rotation about the vertical axis: the face looks along (sin yaw, cos yaw). */
+    yaw: Math.atan2(Math.sin(LOBBY.angle), -Math.cos(LOBBY.angle)),
+    /** The visitor sees the board in the panel when closer than this, in metres. */
+    panelRange: 7,
+  };
 })();
