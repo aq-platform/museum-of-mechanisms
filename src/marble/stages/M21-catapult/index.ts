@@ -15,6 +15,7 @@ import {
   ENTRY_RAIL,
   EXIT,
   EXIT_RAIL,
+  FENCE_END_Z,
   GATE,
   GATE_REST_Z,
   NET,
@@ -115,16 +116,18 @@ function netSolids(): Solid[] {
   const xT = EXIT.x;
   const net = 0.22;
   // Two low fences along the first slope of the exit rail keep a marble that is still rolling sideways between the rods until it settles.
-  const [start, bend] = EXIT_RAIL as readonly [Vec3Like, Vec3Like];
-  const along = new Vector3(bend.x - start.x, bend.y - start.y, bend.z - start.z);
-  const fenceLength = along.length();
-  const fenceTilt = new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), along.normalize());
-  const fence = (side: number): Solid =>
-    solid(
+  const fences = EXIT_RAIL.slice(0, -1).flatMap((start, k): Solid[] => {
+    const bend = EXIT_RAIL[k + 1] as Vec3Like;
+    if (bend.z < FENCE_END_Z - 1e-9) return [];
+    const along = new Vector3(bend.x - start.x, bend.y - start.y, bend.z - start.z);
+    const fenceLength = along.length();
+    const fenceTilt = new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), along.normalize());
+    return [-1, 1].map((side) => solid(
       new Vector3(xT + side * (FENCE_GAP + FENCE_HALF_THICKNESS), (start.y + bend.y) / 2 + 0.005, (start.z + bend.z) / 2),
       new Vector3(FENCE_HALF_THICKNESS, 0.018, fenceLength / 2),
       fenceTilt,
-    );
+    ));
+  });
   return [
     floor,
     wall(NET.west, NET.south, NET.west, NET.funnelStart),
@@ -132,8 +135,7 @@ function netSolids(): Solid[] {
     wall(NET.west, NET.south, NET.east, NET.south),
     wall(NET.west, NET.funnelStart, xT - NET.throat, NET.gateZ),
     wall(NET.east, NET.funnelStart, xT + NET.throat, NET.gateZ),
-    fence(-1),
-    fence(1),
+    ...fences,
   ];
 }
 

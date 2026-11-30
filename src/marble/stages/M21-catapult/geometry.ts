@@ -70,9 +70,9 @@ export const NET = {
   south: -0.78,
   funnelStart: -1.0,
   gateZ: -1.3,
-  throat: 0.024,
+  throat: 0.02,
   /** Top of the floor at the gate. */
-  floorY: EXIT.y + 0.0225,
+  floorY: EXIT.y + 0.0055,
   /** Slope of the floor, rising toward the south (rad). */
   slope: (7 * Math.PI) / 180,
   wallHeight: 0.09,
@@ -87,11 +87,20 @@ export function floorTop(z: number): number {
 /** The gate bar across the throat: it stands this high above the floor and drops by `GATE_DROP` to let a marble go. */
 export const GATE = { halfWidth: 0.04, halfHeight: 0.02, halfDepth: 0.004, drop: 0.045 } as const;
 
-/** Centre line of the exit rail: from the end of the floor, whose top the rods start level with, down a short slope, level to the exit port. */
+/** Centre line of the exit rail: from the end of the floor, whose top the rods start level with, down an eased curve, then level to the exit port. */
 const RAIL_START_Z = NET.gateZ - 0.012;
+/** The curve levels out this far before the exit port, so a marble crosses the port rolling flat and without a kick at a bend. */
+const RAIL_LEVEL = 0.05;
+const RAIL_STEPS = 8;
+/** The fences along the exit rail stop where the rail is this far past the gate. */
+export const FENCE_END_Z = NET.gateZ - 0.1;
+const railTop = floorTop(RAIL_START_Z) + RAIL_SEAT - RAIL.rodRadius;
 export const EXIT_RAIL: readonly Vec3Like[] = [
-  { x: EXIT.x, y: floorTop(RAIL_START_Z) + RAIL_SEAT - RAIL.rodRadius, z: RAIL_START_Z },
-  { x: EXIT.x, y: EXIT.y, z: NET.gateZ - 0.1 },
+  ...Array.from({ length: RAIL_STEPS + 1 }, (_, i) => {
+    const t = i / RAIL_STEPS;
+    const ease = t * t * (3 - 2 * t);
+    return { x: EXIT.x, y: railTop + (EXIT.y - railTop) * ease, z: RAIL_START_Z + (EXIT.z + RAIL_LEVEL - RAIL_START_Z) * t };
+  }),
   { x: EXIT.x, y: EXIT.y, z: EXIT.z },
 ];
 

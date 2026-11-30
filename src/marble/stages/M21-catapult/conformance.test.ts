@@ -53,6 +53,13 @@ it.each([PORT_SPEED.min, 0.55, PORT_SPEED.max])("throws 52 distinct marbles at %
   const rt = createRuntime({ search: "?seed=21", stringModules: { "../strings/M21.ts": strings },
     uiRoot: document.createElement("div"), audioBackend: audio });
   const active: (MarbleHandle & { start: number; tracker: Tracker; cup: boolean; flight: boolean; net: boolean })[] = [];
+  // The engine drops sounds past its voice limit, which depends on wall-clock speed, so count the stage's own requests.
+  const clanks: number[] = [];
+  const play = rt.audio.impulse.bind(rt.audio);
+  rt.audio.impulse = (position, options) => {
+    if (options.preset === "clank") clanks.push(1);
+    play(position, options);
+  };
   const instance = stage.create({ rapier, rt, root: new Group(), id: stage.id, rng: rt.rng.stream(stage.id),
     marbles: () => active, passCount: () => 0, laps: () => 0 });
   const world = new rapier.World({ x: 0, y: -GRAVITY, z: 0 });
@@ -103,7 +110,7 @@ it.each([PORT_SPEED.min, 0.55, PORT_SPEED.max])("throws 52 distinct marbles at %
     expect(completed).toEqual(Array.from({ length: 52 }, (_, i) => i));
     expect(active).toHaveLength(0);
     expect(instance.metrics!()["throws"]).toBe(52);
-    expect(audio.events.filter((e) => e.type === "impulse" && e.voice.preset === "clank")).toHaveLength(52);
+    expect(clanks).toHaveLength(52);
     expect(performance.now() - started).toBeLessThan(30_000);
   } finally {
     world.free();
