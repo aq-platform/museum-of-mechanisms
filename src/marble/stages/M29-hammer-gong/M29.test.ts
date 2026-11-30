@@ -21,6 +21,7 @@ const stringModules = { "../strings/M29.ts": strings, "../strings/ui.ts": ui };
 /** Only M29 and the feeder rig that sends it pairs of marbles round a loop. */
 async function rig(audioBackend?: NullBackend) {
   return createHeadlessMachine({
+    search: "?seed=29",
     stages: [stage, feeder()],
     strings: { ...stringModules, ...fillerStrings(["M30"]) },
     ...(audioBackend === undefined ? {} : { audioBackend }),
