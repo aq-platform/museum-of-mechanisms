@@ -194,8 +194,8 @@ export interface GuardRod {
 
 const UP = new Vector3(0, 1, 0);
 
-/** The guard rods along a marble centre line `path`, banked by `bank` (one value per point; none for a flat rail). */
-export function guardRods(path: readonly Vec3Like[], bank: readonly number[] = []): GuardRod[] {
+/** Guard rods banked with the rail. Level discharges may omit the roof to clear a receiving rail's rounded nose. */
+export function guardRods(path: readonly Vec3Like[], bank: readonly number[] = [], covered = true): GuardRod[] {
   const offset = MARBLE.radius + GUARD.radius + GUARD.clearance;
   const out: GuardRod[] = [];
   for (let i = 0; i + 1 < path.length; i++) {
@@ -211,7 +211,9 @@ export function guardRods(path: readonly Vec3Like[], bank: readonly number[] = [
     const normal = new Vector3().crossVectors(d, side).normalize();
     const mid = a.clone().add(b).multiplyScalar(0.5);
     const quaternion = new Quaternion().setFromUnitVectors(UP, d);
-    for (const at of [side.clone().multiplyScalar(offset), side.clone().multiplyScalar(-offset), normal.clone().multiplyScalar(offset)]) {
+    const offsets = [side.clone().multiplyScalar(offset), side.clone().multiplyScalar(-offset)];
+    if (covered) offsets.push(normal.clone().multiplyScalar(offset));
+    for (const at of offsets) {
       out.push({ centre: mid.clone().add(at), length, quaternion });
     }
   }

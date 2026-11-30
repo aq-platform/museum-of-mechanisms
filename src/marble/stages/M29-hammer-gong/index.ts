@@ -76,7 +76,9 @@ export const stage: StageDefinition = {
     const { rapier, rt } = ctx;
     const approach = approachTrack();
     const leave = exitTrack();
-    const guards = guardRods(approach.path, approach.bank).concat(guardRods(leave));
+    // Allow the marble to rise over the receiving rail's rounded inlet nose.
+    // Side guards retain it on the level discharge without pinching it from above.
+    const guards = guardRods(approach.path, approach.bank).concat(guardRods(leave, [], false));
     const treadleGuards = guardRods(TREADLE_GUARD_LOCAL);
     const governor = new Governor([approach.path, treadleLine(), leave]);
 
