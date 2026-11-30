@@ -9,7 +9,7 @@ import type { MarbleHandle, Vec3Like } from "../../types";
  */
 export const GOVERNOR = {
   /** The speed above which the brake acts (m/s). */
-  limit: 1.05,
+  limit: 0.95,
   /** How fast the excess speed is taken off (1/s). */
   rate: 120,
   /** A marble within this distance of the track is governed (m). */

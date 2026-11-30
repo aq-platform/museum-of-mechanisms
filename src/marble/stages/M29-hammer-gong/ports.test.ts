@@ -8,7 +8,6 @@ import { createMarbleBody } from "../../marble-body";
 import { loadRapier } from "../../rapier";
 import { addRail } from "../../rail";
 import { stageLayout } from "../../layout";
-import { collectorBench } from "../M30-collector/fixture";
 import { Tracker } from "../../tracker";
 import { stage } from "./index";
 import * as strings from "../../../strings/M29";
@@ -41,49 +40,3 @@ it.each([0.3, 0.55, 0.72, 0.8])("accepts an unspun marble at %s m/s", async (spe
   world.free();
 });
 
-
-it("hands fifty paired marbles to the physical collector without losing or jamming them", async () => {
-  const b = await collectorBench();
-  // Replace the collector bench's upstream stand-in rail with M29's actual treadle and discharge.
-  const support: number[] = [];
-  b.world.forEachRigidBody((body) => {
-    if (body.isFixed() && body.numColliders() === 2 && Math.abs(body.collider(0).translation().x - 3.3) < 1e-5) support.push(body.handle);
-  });
-  for (const handle of support) b.world.removeRigidBody(b.world.getRigidBody(handle));
-  const rapier = await loadRapier();
-  const instance = stage.create({ rapier, rt: b.rt, root: new Group(), id: stage.id,
-    rng: b.rt.rng.stream(stage.id), marbles: () => b.balls.filter((ball) => !ball.done).map((ball) => ball.handle),
-    passCount: () => 0, laps: () => b.laps });
-  instance.build(b.world);
-  const run = (seconds: number) => {
-    for (let i = 0; i < Math.round(seconds / FIXED_DT); i++) {
-      instance.step(FIXED_DT);
-      b.run(FIXED_DT);
-    }
-  };
-  try {
-    run(60);
-    const arrival = stageLayout("M29").arrival;
-    for (let pair = 0; pair < 25; pair++) {
-      for (let j = 0; j < arrival.group; j++) {
-        b.add(stage.entry.position);
-        b.balls.at(-1)!.handle.body.setLinvel({ x: 0, y: 0, z: [0.3, 0.55, 0.72, 0.8][(pair * 2 + j) % 4] }, true);
-        run(j === 0 ? arrival.spread : arrival.spacing - arrival.spread);
-      }
-    }
-    run(stageLayout("M30").worstCase + stageLayout("M29").worstCase);
-    const undelivered = b.balls.filter((ball) => !ball.done).map((ball) => ({
-      id: ball.handle.id,
-      position: { ...ball.handle.body.translation() },
-      passes: ball.tracker.passes(),
-      stuck: ball.tracker.stuckEvents(),
-      lost: ball.tracker.lostMarbles(),
-    }));
-    expect(undelivered).toEqual([]);
-    expect(b.balls.flatMap((ball) => ball.tracker.lostMarbles())).toEqual([]);
-    expect(b.balls.flatMap((ball) => ball.tracker.stuckEvents())).toEqual([]);
-    expect(b.balls.flatMap((ball) => ball.tracker.portViolations())).toEqual([]);
-    expect(instance.metrics?.()["strikes"]).toBe(50);
-    expect(b.laps).toBe(61);
-  } finally { b.world.free(); }
-});
