@@ -152,6 +152,27 @@ describe("M24 Pinball field", () => {
       h.root.traverse(o => { if (o instanceof Mesh) meshes.push(o); });
       expect(meshes.filter(m => m.name.startsWith("bumper "))).toHaveLength(4);
       expect(meshes.filter(m => m.name.endsWith("automatic flipper"))).toHaveLength(2);
+      const physicalBumpers: number[] = [];
+      world.forEachCollider(collider => {
+        if (collider.parent()?.isFixed() && collider.shapeType() === h.rapier.ShapeType.Cylinder) {
+          const p = collider.translation();
+          const mesh = meshes.find(m => m.name.startsWith("bumper ") && m.position.distanceTo(p) < 1e-6);
+          expect(mesh, "each fixed bumper collider has a matching visible bumper").toBeDefined();
+          physicalBumpers.push(collider.handle);
+        }
+      });
+      expect(physicalBumpers).toHaveLength(4);
+      const physicalFlippers: number[] = [];
+      world.forEachRigidBody(body => {
+        if (body.bodyType() === h.rapier.RigidBodyType.KinematicPositionBased) {
+          const mesh = meshes.find(m => m.name.endsWith("automatic flipper") && m.position.distanceTo(body.translation()) < 1e-6);
+          expect(mesh, "each driven flipper has a matching visible flipper").toBeDefined();
+          expect(body.numColliders()).toBe(1);
+          expect(body.collider(0).shapeType()).toBe(h.rapier.ShapeType.Cuboid);
+          physicalFlippers.push(body.handle);
+        }
+      });
+      expect(physicalFlippers).toHaveLength(2);
       for (const mesh of meshes) {
         expect(mesh.castShadow).toBe(true);
         const mat = mesh.material as MeshStandardMaterial;
