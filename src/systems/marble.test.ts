@@ -1,12 +1,16 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { AppContext } from "../core/boot";
 import { createRuntime } from "../core/runtime";
 import type { View } from "../core/view";
+import { installFakeCanvas } from "../../tests/exhibits/check";
 import { system } from "./marble";
 
+// Stage plates draw text to a canvas, which happy-dom does not have.
+beforeAll(installFakeCanvas);
+
 describe("marble system", () => {
-  it("attaches the machine, which has no marbles until stages are built", async () => {
+  it("attaches the machine, which has no marbles until a stage with marbles is built", async () => {
     const rt = createRuntime({ search: "", stringModules: import.meta.glob("../strings/*.ts", { eager: true }), uiRoot: document.createElement("div") });
     const ctx: AppContext = { ...rt, view: {} as View };
     await system.init(ctx);
