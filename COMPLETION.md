@@ -1,5 +1,20 @@
 # Completion status
 
+This browser-screenshots repair covers **R08, R17 and R20**. It adds explicit
+day/night state to the lighting button, requires both captures, runs Firefox
+with a display, and shards all three browser suites while retaining the
+required aggregate check on pull requests and main. The root cause of the
+remaining Firefox failure was two WebGL warnings that Firefox logs and the R20
+console assertion rejects: lazy initialisation of the cube render targets that
+three.js's PMREM generator reads before writing (`core/environment.ts` now
+clears them first), and the PCF shadow map's linearly filtered depth comparison
+(`BasicShadowMap` is used instead).
+
+Evidence: with Firefox 1572 under Xvfb and software GL, the full Firefox suite
+(`playwright test --project=firefox`, 75 cases) passed. `npm run build` and
+`npm test` (115 files, 885 tests) passed. Chromium and WebKit were not run
+here, and the pull request and main results are unverified.
+
 This update covers the assigned stage and follow tour work, **T42–T72**,
 including the T41 handoff needed to synchronize M01. The earlier exhibit and
 cross-cutting statuses below are retained without a new full-museum audit.
@@ -235,6 +250,20 @@ statuses and totals above are inherited from main.
 - No assertions were removed or weakened. No browser/GPU checks or 30-minute
   production audit were run. Git metadata is absent; changes were reviewed
   against the read-only copy of main.
+
+## Main screenshots repair (R08, R17, R20)
+
+This follow-up fixes main's red `screenshots (firefox, 7/10)` and `browser-screenshots` checks on 049b0f90. It
+changes no item statuses.
+
+- The cause was an intermittent hang in a Firefox page process on CI's software GL. In the failing run, only
+  `M06 day and night` failed: its readiness wait ran 603 s against its own 120 s deadline. The push run of the same
+  commit passed, and M06 was ready there in 11.3 s. PR #92 changed only M15 and its tests. The Firefox WebGL warning
+  fix (`src/core/environment.ts`, `BasicShadowMap`) is intact.
+- `playwright.config.ts` gives the `firefox` project one retry on CI. The retry runs in a fresh worker and must pass
+  every assertion, and Playwright reports it as flaky. Chromium, WebKit and local runs keep zero retries.
+- `npm run build` passed and `npm test` passed 891 tests. `CI=1` Firefox shard 7 passed 7/7 locally. A deliberately
+  hung first attempt was retried and passed. Without `CI`, the same hang failed.
 
 Totals: Done: 74, Partial: 69, Not done: 31.
 
