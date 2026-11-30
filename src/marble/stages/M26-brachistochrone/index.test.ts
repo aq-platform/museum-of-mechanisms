@@ -188,6 +188,13 @@ describe("M26 Brachistochrone race", () => {
     expect(m["winner"]).toBe("cycloid");
     expect(m["cycloidTime"] as number).toBeLessThan(m["straightTime"] as number);
     expect(m["cycloidTime"] as number).toBeGreaterThan(0.3);
+    h.rt.sim.sync(() => true);
+    const cycloidPennant = h.rt.scene.getObjectByName("cycloid winner pennant");
+    const straightPennant = h.rt.scene.getObjectByName("straight winner pennant");
+    expect(cycloidPennant).toBeDefined();
+    expect(straightPennant).toBeDefined();
+    expect(cycloidPennant?.position.y).toBeCloseTo(layout.exit.position.y + 0.3);
+    expect(straightPennant?.position.y).toBeCloseTo(layout.exit.position.y + 0.1);
   });
 
   it("passes at least 50 marbles under the worst-case arrival, none lost or stuck, the cycloid winning every race, within the budget", async () => {
@@ -224,7 +231,7 @@ describe("M26 Brachistochrone race", () => {
     expect(transit.length).toBeGreaterThanOrEqual(50);
     expect(Math.max(...transit)).toBeLessThanOrEqual(layout.worstCase);
     expect(Math.min(...transit)).toBeGreaterThan(0);
-  }, 120_000);
+  });
 
   it("races the same way again after Reset all (R22)", async () => {
     const h = await machine();
@@ -236,7 +243,23 @@ describe("M26 Brachistochrone race", () => {
     h.rt.sim.run(40);
     expect(h.machine.stats().passCounts["M26"]).toBe(before);
     expect(h.machine.stats().lost).toEqual([]);
-  }, 90_000);
+  });
+
+  it("also clears the unpaired final marble within the worst-case transit budget", async () => {
+    const h = await machine();
+    h.rt.sim.run(55);
+    expect(h.machine.passCount("M26")).toBe(11);
+    const entered = new Map<number, number>();
+    for (const event of h.machine.passes()) {
+      if (event.stage === "M30") entered.set(event.marble, event.time);
+      if (event.stage === "M26") {
+        expect(entered.has(event.marble)).toBe(true);
+        expect(event.time - (entered.get(event.marble) as number)).toBeLessThanOrEqual(layout.worstCase);
+      }
+    }
+    expect(h.machine.stats().lost).toEqual([]);
+    expect(h.machine.stats().stuckEvents).toEqual([]);
+  });
 
   it("keeps every marble inside the stage's volume", async () => {
     const h = await machine();

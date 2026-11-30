@@ -203,6 +203,7 @@ export const stage: StageDefinition = {
       mast.castShadow = true;
       ctx.root.add(mast);
       const flag = materials.mesh(new BoxGeometry(0.05, 0.035, 0.004), "brass");
+      flag.name = `${lane} winner pennant`;
       flag.castShadow = true;
       flag.position.set(mastX[lane] + (lane === "cycloid" ? 0.03 : -0.03), track.finishY + PENNANT.low, track.finishZ);
       ctx.root.add(flag);

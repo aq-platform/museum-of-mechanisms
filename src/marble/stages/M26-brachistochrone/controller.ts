@@ -12,8 +12,8 @@ const PAST_GATE = 0.06;
 const APPROACH = 0.12;
 /** The pins stay down at least this long (s) and until no marble is within this distance (m) of a pocket. */
 const PINS_DOWN = { minimum: 0.4, clear: 0.12 } as const;
-/** A marble that has waited this long (s) for a partner races alone, so that no marble waits for ever. */
-export const PATIENCE = 20;
+/** Partner wait (s), leaving time for the feed and run-out within the layout's 25 s worst-case transit. */
+export const PATIENCE = 12;
 /** A race is closed this long (s) after its start if a marble has not finished. */
 const RACE_TIMEOUT = 10;
 
