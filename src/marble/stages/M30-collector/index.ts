@@ -9,7 +9,7 @@ import type { StageDefinition, StageInstance, Vec3Like } from "../../types";
 const plan = stageLayout("M30");
 const intake = new Vector3(3.49, 1.87, 1.8);
 const bay = (i: number): Vector3 => new Vector3(4.2, 0.55, 0.94 + i * 0.09);
-const inlet = [{ x: 3.4, y: 1.9, z: 1.8 }, { x: 3.41, y: 1.9, z: 1.8 },
+const inlet = [{ x: 3.4, y: 1.9, z: 1.8 }, { x: 3.405, y: 1.9, z: 1.8 },
   { x: 3.46, y: 1.87, z: 1.8 }, { x: 3.51, y: 1.87, z: 1.8 }];
 const outlet = [{ x: 4, y: 0.3, z: 0.96 }, { x: 4, y: 0.3, z: 0.6 }];
 const speed = 0.6;
