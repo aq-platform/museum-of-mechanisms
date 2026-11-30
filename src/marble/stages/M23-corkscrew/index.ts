@@ -75,6 +75,7 @@ export const stage: StageDefinition = {
       ctx.root.add(mesh);
       boxes.push({ at, half, rotation });
     };
+    // The inlet cheeks keep M22's spacing (25 mm either side), so a marble that reaches the port off-centre is not caught on their ends.
     // Transparent cheeks prevent co-rotation; the marble slides up the fixed
     // two-rod rail as successive turns of the screw press against its underside.
     for (const path of paths) {
@@ -88,7 +89,7 @@ export const stage: StageDefinition = {
         const up = new Vector3().crossVectors(d, side).normalize();
         for (const sign of [-1, 1]) {
           if (path === outlet && i < 2 && sign === 1) continue;
-          const offset = side.clone().multiplyScalar(sign * 0.020);
+          const offset = side.clone().multiplyScalar(sign * (path === inlet ? 0.025 : 0.020));
           box(a.clone().add(offset), b.clone().add(offset).addScaledVector(d, path === paths[1] && sign === 1 ? -0.025 : 0), 0.008, path === outlet ? 0.30 : 0.16, "glass");
         }
         const roof = up.multiplyScalar(0.055);
