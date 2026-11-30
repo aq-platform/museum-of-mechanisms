@@ -1,8 +1,10 @@
-/** Assigned route: T00–T41 and T73. Stage and follow shots belong to their own tour task. */
+/** Continuous route T00–T73, including live marble stops. */
 import { Quaternion, Matrix4, Vector3 } from "three";
 import { EXHIBITS } from "../catalog";
 import { DIRECTORY_BOARD, PLINTHS } from "../layout";
 import { clearSegment, distance, exhibitShot, frameExhibit, mix, type Point, type Shot } from "./geometry";
+import { CAMERA_RING, STAGE_LAYOUT } from "../marble/layout";
+import { stageShot, followShot } from "./marble";
 import { groundPath } from "./path";
 
 export interface Pose { position: Point; rotation: Quaternion; fov: number }
@@ -37,6 +39,29 @@ function floorAccess(p: Point): Point[] {
 }
 export function transfer(from: Pose, to: Pose): Leg[] {
   let points: Point[];
+  const onRing = (p: Point): boolean => Math.abs(Math.hypot(p.x, p.z) - CAMERA_RING.radius) < 0.01;
+  if (onRing(from.position) && onRing(to.position)) {
+    const a = Math.atan2(from.position.z, from.position.x);
+    const b = Math.atan2(to.position.z, to.position.x);
+    const turn = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    const count = Math.max(1, Math.ceil(Math.abs(turn) / 0.15));
+    const route: Leg[] = [];
+    let previous = from;
+    for (let i = 1; i <= count; i++) {
+      const t = i / count, angle = a + turn * t;
+      const next: Pose = {
+        position: { x: CAMERA_RING.radius * Math.cos(angle), y: from.position.y + (to.position.y - from.position.y) * t, z: CAMERA_RING.radius * Math.sin(angle) },
+        rotation: from.rotation.clone().slerp(to.rotation, t),
+        fov: from.fov + (to.fov - from.fov) * t,
+      };
+      if (!clearSegment(previous.position, next.position)) throw new Error("Camera ring intersects geometry");
+      route.push({ from: previous, to: next, duration: Math.max(0.1,
+        1.5 * distance(previous.position, next.position) / 4,
+        1.5 * previous.rotation.angleTo(next.rotation) / (Math.PI / 3)) });
+      previous = next;
+    }
+    return route;
+  }
   if (clearSegment(from.position, to.position)) points = [to.position];
   else {
     const exit = floorAccess(from.position), entry = floorAccess(to.position);
@@ -61,6 +86,13 @@ export function planTour(initial: Pose, reduced: boolean): Stop[] {
     stops.push({ number: i + 1, subject: p.id, dwell: EXHIBITS[i]!.showpiece ? 12 : 6, shot: (t) => exhibitShot(framed, smooth(t), reduced), legs: [] });
   }
   stops.push({ number: 41, subject: null, dwell: 60, shot: (t) => overviewShot(t, reduced), legs: [] });
+  for (const [i, stage] of STAGE_LAYOUT.entries()) {
+    const shot = stageShot(stage);
+    // The full lift view also paces the train before the shorter descent stages.
+    stops.push({ number: 42 + i, subject: stage.id, dwell: i === 0 ? 20 : 5, shot: () => shot, legs: [] });
+  }
+  const follow = followShot(STAGE_LAYOUT[0]!.entry.position);
+  stops.push({ number: 72, subject: null, dwell: 180, shot: () => follow, legs: [] });
   stops.push({ number: 73, subject: null, dwell: 12, shot: finaleShot, legs: [] });
   let previous = initial;
   for (const stop of stops) {
@@ -68,8 +100,9 @@ export function planTour(initial: Pose, reduced: boolean): Stop[] {
     previous = pose(stop.shot(1));
   }
   const minimum = stops.reduce((sum, s) => sum + s.dwell + s.legs.reduce((n, l) => n + l.duration, 0), 0);
-  const padding = Math.max(0, (1080 - minimum) / stops.length);
-  for (const stop of stops) stop.dwell += padding;
+  const padded = stops.filter((s) => s.number <= 41 || s.number === 73);
+  const padding = Math.max(0, (1080 - minimum) / padded.length);
+  for (const stop of padded) stop.dwell += padding;
   return stops;
 }
 
