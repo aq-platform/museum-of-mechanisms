@@ -6,6 +6,7 @@ import { fillerCircuit, fillerStrings } from "../../../../tests/fixtures/filler"
 import { NullBackend } from "../../../audio/null-backend";
 import { createRuntime } from "../../../core/runtime";
 import * as strings from "../../../strings/M06";
+import * as vortexStrings from "../../../strings/M07";
 import { GRAVITY, PORT_SPEED, WORLD } from "../../constants";
 import { createHeadlessMachine } from "../../harness";
 import { stageLayout } from "../../layout";
@@ -14,6 +15,7 @@ import { loadRapier } from "../../rapier";
 import { inBox, Tracker } from "../../tracker";
 import { validateStages } from "../../validate";
 import { pegs, stage } from "./index";
+import { stage as vortex } from "../M07-vortex-funnel";
 
 /** Single-stage headless rig: only tests create incoming marbles, never the stage. */
 async function rig() {
@@ -131,8 +133,11 @@ it("conforms to the M06 ports, volume, localized placard, synthesized sound, sha
   } finally { h.world.free(); }
 });
 
-it("runs M06 in the framework headless circuit with fillers for five minutes", async () => {
-  const h = await createHeadlessMachine({ stages: fillerCircuit([stage]), strings: { ...fillerStrings(), "../strings/M06.ts": strings }, search: "?seed=6" });
+it.each([
+  { name: "fillers", stages: [stage], seed: 6 },
+  { name: "the real M07 entrance and fillers", stages: [stage, vortex], seed: 1 },
+])("runs M06 with $name for five minutes", async ({ stages, seed }) => {
+  const h = await createHeadlessMachine({ stages: fillerCircuit(stages), strings: { ...fillerStrings(), "../strings/M06.ts": strings, "../strings/M07.ts": vortexStrings }, search: `?seed=${seed}` });
   try {
     for (let t = 0; t < 300; t++) {
       h.rt.sim.run(1);

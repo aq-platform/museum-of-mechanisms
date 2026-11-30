@@ -12,6 +12,8 @@ const SLOPE = 0.85;
 const NORMAL = new Vector3(-SLOPE, 1, 0).normalize();
 const CENTRE_Z = -0.75;
 const PITCH = 0.07;
+// Leave speed in reserve for rolling losses across the plain rail into M07.
+const ROLLER_SURFACE_SPEED = 0.75;
 const boardPoint = (s: number, z: number): Vector3 => new Vector3(3.12 - s, 7.99 - SLOPE * s, z);
 
 export const pegs = Array.from({ length: 9 }, (_, row) =>
@@ -180,7 +182,7 @@ function create(ctx: StageContext) {
           .setTranslation(1.975, y, roller.z).setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)));
         world.createCollider(ctx.rapier.ColliderDesc.cylinder(0.0275, 0.03)
           .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), body);
-        body.setAngvel({ x: (roller.top ? -1 : 1) * 0.7 / 0.03, y: 0, z: 0 }, true);
+        body.setAngvel({ x: (roller.top ? -1 : 1) * ROLLER_SURFACE_SPEED / 0.03, y: 0, z: 0 }, true);
         roller.body = body;
       }
     },
