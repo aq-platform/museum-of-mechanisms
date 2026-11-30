@@ -64,6 +64,16 @@ describe("Shortcuts", () => {
     expect(esc).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves Space and Enter to a focused button, so keyboard users can press it", () => {
+    const s = new Shortcuts();
+    const pause = vi.fn();
+    s.bind("Space", { down: pause });
+    expect(s.dispatch({ key: " ", target: { tagName: "BUTTON" } }, "down")).toBe(false);
+    expect(pause).not.toHaveBeenCalled();
+    expect(s.dispatch({ key: " ", target: { tagName: "DIV" } }, "down")).toBe(true);
+    expect(pause).toHaveBeenCalledTimes(1);
+  });
+
   it("attaches to an event target and detaches", () => {
     const s = new Shortcuts();
     const f = vi.fn();
