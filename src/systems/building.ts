@@ -13,10 +13,12 @@ function addToggle(rt: Runtime, building: Building): void {
   const button = layer.element.ownerDocument.createElement("button");
   button.type = "button";
   button.className = "museum-daynight";
+  button.dataset.action = "toggle-daynight";
   button.style.cssText =
     "position:absolute;left:12px;bottom:12px;pointer-events:auto;cursor:pointer;padding:8px 14px;border-radius:999px;" +
     "border:1px solid rgba(255,255,255,0.4);background:rgba(20,18,14,0.78);color:#f4ead2;font:600 14px system-ui,sans-serif";
   const label = (): void => {
+    button.dataset.night = String(building.lighting.time === "night");
     button.textContent = rt.strings.ui(building.lighting.time === "day" ? "daynight.day" : "daynight.night");
     button.title = rt.strings.ui("daynight.toggle");
     button.setAttribute("aria-label", `${button.title}: ${button.textContent}`);
