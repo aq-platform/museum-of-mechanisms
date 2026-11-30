@@ -4,13 +4,14 @@ import { describe, expect, it } from "vitest";
 import { createRuntime } from "../../../core/runtime";
 import { NullBackend } from "../../../audio/null-backend";
 import { createMarbleBody } from "../../marble-body";
+import { createHeadlessMachine } from "../../harness";
 import { GRAVITY, WORLD } from "../../constants";
 import { loadRapier } from "../../rapier";
 import { Tracker, inBox } from "../../tracker";
 import type { MarbleHandle } from "../../types";
 import { validateStages } from "../../validate";
 import * as strings from "../../../strings/M28";
-import { fillerStrings } from "../../../../tests/fixtures/filler";
+import { fillerCircuit, fillerStrings } from "../../../../tests/fixtures/filler";
 import { stage } from "./index";
 import { layout, tracks } from "./track";
 
@@ -75,6 +76,23 @@ async function run(spread: number, count = 52) {
 }
 
 describe("M28 Switchyard (M28, R01, R07, R10, R14, R16, R17, R28, R30)", () => {
+  it("hands marbles between the switchyard and adjacent fillers", async () => {
+    const h = await createHeadlessMachine({
+      stages: fillerCircuit([stage]),
+      strings: { ...fillerStrings(), "../strings/M28.ts": strings },
+      search: "?seed=28",
+    });
+    h.rt.sim.run(72);
+    const stats = h.machine.stats();
+    expect(stats.lost).toEqual([]);
+    expect(stats.stuckEvents).toEqual([]);
+    expect(stats.portViolations).toEqual([]);
+    for (const id of ["M27", "M28", "M29"]) {
+      expect(stats.passCounts[id], `${id} passes`).toBeGreaterThan(0);
+      expect(h.rt.registry.isOperating(id), `${id} operating`).toBe(true);
+    }
+  });
+
   it("carries at least 50 marbles through the physical switch in rotation within the paired-arrival budget", async () => {
     const start = performance.now();
     const result = await run(layout.arrival.spread);
