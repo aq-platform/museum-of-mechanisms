@@ -10,12 +10,7 @@ import { system } from "./marble";
 beforeAll(installFakeCanvas);
 
 describe("marble system", () => {
-<<<<<<< HEAD
-  it("attaches the machine with its built stages, which hold the eleven magazine marbles of M30 until M13 exists", async () => {
-=======
   it("attaches the machine with its built stages, which hold the eleven magazine marbles of M30 and the one seated in M13", async () => {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => new Proxy({}, { get: () => () => ({ width: 10 }) })) as never);
->>>>>>> refs/remotes/central/main
     const rt = createRuntime({ search: "", stringModules: import.meta.glob("../strings/*.ts", { eager: true }), uiRoot: document.createElement("div") });
     const ctx: AppContext = { ...rt, view: {} as View };
     await system.init(ctx);
