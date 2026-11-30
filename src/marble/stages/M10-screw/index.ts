@@ -146,7 +146,7 @@ export const stage: StageDefinition = {
       },
       reset() { angle = 0; turns = 0; rollerAngle = 0; },
       step(dt) {
-        rollerAngle = (rollerAngle + 0.7 / rollerRadius * dt) % (4 * Math.PI);
+        rollerAngle = (rollerAngle + 0.75 / rollerRadius * dt) % (4 * Math.PI);
         for (const roller of rollers) roller.body!.setNextKinematicRotation(
           new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -roller.sign * rollerAngle));
         const previous = Math.floor(turns);
