@@ -66,19 +66,20 @@ describe("M19 wire slalom", () => {
       for (let i = active.length - 1; i >= 0; i--) {
         const m = active[i]!;
         const p = m.body.translation();
-        m.tracker.update(time - m.start, [p], [m.body.linvel()]);
+        const transit = h.rt.sim.time - m.start;
+        m.tracker.update(transit, [p], [m.body.linvel()]);
         const end = path[turnEnds[m.turn] ?? -1];
         if (end && Math.hypot(p.x - end.x, p.y - end.y, p.z - end.z) < 0.08) m.turn++;
         expect(m.tracker.lostCount(), JSON.stringify(p)).toBe(0);
         expect(m.tracker.stuckEvents()).toEqual([]);
         if (m.tracker.passCount("M19") > 0) {
           expect(m.turn).toBe(4);
-          transits.push(time - m.start);
+          transits.push(transit);
           speeds.push(m.tracker.passes()[0]!.speed);
           h.machine.physics.removeRigidBody(m.body);
           active.splice(i, 1);
         } else {
-          expect(time - m.start, JSON.stringify({ p, v: m.body.linvel(), turn: m.turn })).toBeLessThan(layout.budget);
+          expect(transit, JSON.stringify({ p, v: m.body.linvel(), turn: m.turn })).toBeLessThan(layout.budget);
         }
       }
     }
@@ -99,6 +100,24 @@ describe("M19 wire slalom", () => {
     expect(turnEnds).toHaveLength(4);
     expect(banks[0]).toBe(0);
     expect(banks.at(-1)).toBe(0);
+    expect(path[0]).toMatchObject(stage.entry.position);
+    expect(path.at(-1)).toMatchObject(stage.exit.position);
+    for (const [a, b, port] of [
+      [path[0]!, path[1]!, stage.entry],
+      [path.at(-2)!, path.at(-1)!, stage.exit],
+    ] as const) {
+      expect(b.y).toBe(a.y);
+      expect(Math.atan2(b.z - a.z, b.x - a.x)).toBeCloseTo(port.heading);
+    }
+    let start = 1;
+    turnEnds.forEach((end, turn) => {
+      const roll = banks.slice(start + 1, end);
+      expect(roll.length).toBeGreaterThan(0);
+      expect(roll.every((angle) => angle * (turn % 2 === 0 ? -1 : 1) > 0)).toBe(true);
+      expect(banks[start]).toBeCloseTo(0);
+      expect(banks[end]).toBeCloseTo(0);
+      start = end;
+    });
     expect(path.every((p) => stage.volumes.some((box) => inBox(p, box)))).toBe(true);
     for (const lang of [strings.en, strings.es]) {
       expect(lang.placard.split(/\s+/).length).toBeGreaterThanOrEqual(40);
