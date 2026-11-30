@@ -14,29 +14,32 @@ import type { MarbleHandle, StageInstance } from "../../types";
 import * as strings from "../../../strings/M15";
 import * as ui from "../../../strings/ui";
 import { stage } from "./index";
+import { stage as receiver } from "../M16-binary-counter";
+import * as receiverStrings from "../../../strings/M16";
 
 const modules = { "../strings/ui.ts": ui, "../strings/M15.ts": strings };
 
-async function isolated() {
-  const marbles: (MarbleHandle & { entered: number; steps: Set<number> })[] = [];
+async function isolated(downstream = false) {
+  const marbles: (MarbleHandle & { entered: number; steps: Set<number>; exited?: number; completed?: boolean })[] = [];
   const audio = new NullBackend();
   let instance!: StageInstance;
   const rapier = await loadRapier();
   const h = await createHeadlessMachine({
     search: "?seed=42",
-    strings: modules,
+    strings: { ...modules, "../strings/M16.ts": receiverStrings },
     audioBackend: audio,
-    stages: [{ ...stage, create(ctx) {
-      instance = stage.create({ ...ctx, marbles: () => marbles });
-      return instance;
-    } }],
+    stages: (downstream ? [stage, receiver] : [stage]).map((definition) => ({ ...definition, create(ctx) {
+      const created = definition.create({ ...ctx, marbles: () => marbles });
+      if (definition.id === "M15") instance = created;
+      return created;
+    } })),
   });
   return { ...h, marbles, audio, instance, rapier };
 }
 
-it.each([false, true])("walks 50 fixed-seed arrivals up one metre within the pinned budget (rolling: %s)", async (rolling) => {
+it.each([[false, false], [true, false], [false, true], [true, true]])("walks 50 fixed-seed arrivals up one metre within the pinned budget (rolling: %s, M16 handoff: %s)", async (rolling, downstream) => {
   const started = performance.now();
-  const h = await isolated();
+  const h = await isolated(downstream);
   const { marbles, instance } = h;
   const world = h.machine.physics;
   const plan = stageLayout("M15");
@@ -57,23 +60,46 @@ it.each([false, true])("walks 50 fixed-seed arrivals up one metre within the pin
       for (let i = marbles.length - 1; i >= 0; i--) {
         const m = marbles[i]!;
         const at = m.body.translation();
+        // Let the receiving escapement release its carriage before removing a test body.
+        if (m.completed) {
+          if (at.z > receiver.exit.position.z + 0.06) {
+            world.removeRigidBody(m.body);
+            marbles.splice(i, 1);
+          }
+          continue;
+        }
         for (let step = 0; step < 4; step++) {
-          if (at.y > 4.77 + step * 0.26 + 0.1 && at.y < 4.77 + step * 0.26 + 0.2) {
+          if (m.exited === undefined && at.y > 4.77 + step * 0.26 + 0.1 && at.y < 4.77 + step * 0.26 + 0.2) {
             expect(Math.abs(at.x - (-2.66 - step * 0.085))).toBeLessThan(0.045);
             m.steps.add(step);
           }
         }
-        if (at.x < stage.exit.position.x) {
+        if (m.exited === undefined && at.x < stage.exit.position.x) {
           const v = m.body.linvel();
           expect(Math.abs(at.z - stage.exit.position.z)).toBeLessThan(0.04);
           expect(Math.abs(at.y - stage.exit.position.y)).toBeLessThan(0.05);
-          expect(-v.x).toBeGreaterThanOrEqual(0.3);
+          expect(-v.x, JSON.stringify({ time, id: m.id, at, v })).toBeGreaterThanOrEqual(0.3);
           expect(-v.x).toBeLessThanOrEqual(0.8);
+          expect(Math.hypot(v.x, v.z)).toBeLessThanOrEqual(0.8);
           expect(time - m.entered).toBeLessThanOrEqual(plan.budget);
           expect(m.steps.size).toBe(4);
+          m.exited = time;
+        }
+        if (m.exited !== undefined && (!downstream || at.z > receiver.exit.position.z)) {
+          if (downstream) {
+            expect(Math.abs(at.x - receiver.exit.position.x)).toBeLessThan(0.04);
+            expect(Math.abs(at.y - receiver.exit.position.y)).toBeLessThan(0.05);
+            expect(time - m.exited).toBeLessThanOrEqual(stageLayout("M16").worstCase);
+          }
           passed++;
-          world.removeRigidBody(m.body);
-          marbles.splice(i, 1);
+          if (downstream) m.completed = true;
+          else {
+            world.removeRigidBody(m.body);
+            marbles.splice(i, 1);
+          }
+        } else if (m.exited !== undefined) {
+          expect(receiver.volumes.some((v) => inBox(at, v)), JSON.stringify({ time, id: m.id, at })).toBe(true);
+          expect(time - m.exited).toBeLessThanOrEqual(stageLayout("M16").worstCase);
         } else {
           expect(plan.volumes.some((v) => inBox(at, v)), JSON.stringify({ time, id: m.id, at })).toBe(true);
           expect(time - m.entered, JSON.stringify({ time, id: m.id, at })).toBeLessThanOrEqual(plan.worstCase);
@@ -81,6 +107,7 @@ it.each([false, true])("walks 50 fixed-seed arrivals up one metre within the pin
       }
     }
     expect(passed).toBe(50);
+    if (downstream) expect(h.rt.registry.isOperating("M16")).toBe(true);
     expect(instance.metrics?.()["rise"]).toBeCloseTo(1);
     expect(performance.now() - started).toBeLessThan(30_000);
   } finally { world.free(); }

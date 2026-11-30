@@ -16,6 +16,7 @@ const PUSH = 0.75;
 const PUSH_SECONDS = 0.23;
 const RETURN = 1.02;
 const CYCLE = RETURN + LIFT_SECONDS;
+const OUTLET_RETURN = 1.08;
 const centers = [-2.66, -2.745, -2.83, -2.915];
 const entryPath: Vec3Like[] = [
   plan.entry.position,
@@ -51,21 +52,29 @@ export const stage: StageDefinition = {
     let inletBody: RAPIER.RigidBody;
     root.add(railMesh(entryPath, rt.materials.get("steel")), railMesh(exitPath, rt.materials.get("steel")));
     const guardPaths = [entryPath, [{ x: -2.94, y: 5.81, z: Z }, ...exitPath]];
-    const guards = guardPaths.flatMap((path) =>
+    const guards = guardPaths.flatMap((path, pathIndex) =>
       path.slice(1).flatMap((end, i) => {
         const start = path[i]!;
         const dx = end.x - start.x;
         const dz = end.z - start.z;
-        const length = Math.hypot(dx, dz);
+        const pathLength = Math.hypot(dx, dz);
+        // Taper after the last plate, seating the outgoing marble on the two rods.
+        const width = (x: number) => pathIndex === 0 ? 0.026
+          : 0.018 + 0.008 * Math.min(1, Math.max(0, (x + 2.985) / 0.045));
         return [-1, 1].map((side) => {
+          const ax = start.x - side * dz / pathLength * width(start.x);
+          const az = start.z + side * dx / pathLength * width(start.x);
+          const bx = end.x - side * dz / pathLength * width(end.x);
+          const bz = end.z + side * dx / pathLength * width(end.x);
+          const length = Math.hypot(bx - ax, bz - az);
           const at = {
-            x: (start.x + end.x) / 2 - side * dz / length * 0.026,
+            x: (ax + bx) / 2,
             y: (start.y + end.y) / 2 + 0.005,
-            z: (start.z + end.z) / 2 + side * dx / length * 0.026,
+            z: (az + bz) / 2,
           };
           const mesh = new Mesh(new BoxGeometry(length + 0.008, 0.05, 0.006), rt.materials.get("steel"));
           mesh.position.set(at.x, at.y, at.z);
-          mesh.rotation.y = -Math.atan2(dz, dx);
+          mesh.rotation.y = -Math.atan2(bz - az, bx - ax);
           mesh.castShadow = true;
           root.add(mesh);
           return { mesh, at, length };
@@ -91,19 +100,30 @@ export const stage: StageDefinition = {
     });
     const pose = (p: typeof plates[number]): Vec3Like[] => {
       const t = p.elapsed;
+      const outlet = p.x === centers[3];
+      const returnAt = outlet ? OUTLET_RETURN : RETURN;
+      const stroke = (time: number) => {
+        const u = Math.min(1, Math.max(0, time / LIFT_SECONDS));
+        // The final plate decelerates below gravity, keeping the ball seated at the outlet.
+        return outlet ? u * u * (3 - 2 * u) : u;
+      };
       // An arrival trips the plate's motor. Only kinematic machine bodies are driven;
       // the marble is supported and transferred by their contact forces.
       let lift = 0;
-      if (t >= 0 && t < OPEN) lift = RISE * Math.min(1, Math.max(0, (t - SETTLE) / LIFT_SECONDS));
-      else if (t >= OPEN && t < RETURN) lift = RISE;
-      else if (t >= RETURN) lift = RISE * Math.max(0, 1 - (t - RETURN) / LIFT_SECONDS);
-      const sweep = t < 0 ? 0 : Math.min(1, Math.max(0, (t - PUSH) / PUSH_SECONDS));
-      const deployed = t >= OPEN && t < RETURN;
+      if (t >= 0 && t < OPEN) lift = RISE * stroke(t - SETTLE);
+      else if (t >= OPEN && t < returnAt) lift = RISE;
+      else if (t >= returnAt) lift = RISE * (1 - stroke(t - returnAt));
+      const sweep = t < 0 ? 0 : Math.min(1, Math.max(0, (t - PUSH) / (outlet ? 0.28 : PUSH_SECONDS)));
+      const deployed = t >= OPEN && t < returnAt;
       const surface = p.y - MARBLE.radius + lift;
+      const pusherX = p.x + (outlet ? 0.065 : 0.04) - (outlet ? 0.14 : 0.11) * sweep;
+      // Raise the final backstop behind the arrival before it can rebound under it.
+      // Its longer sweep keeps contact until the marble crosses onto the next rail.
+      const pusherHeight = outlet ? (t >= 0 ? MARBLE.radius : -0.05) : (deployed ? 0.02 : -0.05);
       return [
         { x: p.x, y: surface - 0.006, z: Z },
         { x: p.x - 0.0425, y: surface + 0.025 - (deployed ? 0.065 : 0), z: Z },
-        { x: p.x + 0.04 - 0.11 * sweep, y: surface + (deployed ? 0.02 : -0.05), z: Z },
+        { x: pusherX, y: surface + pusherHeight, z: Z },
         ...p.guides.map(({ side }) => ({ x: p.x, y: surface + 0.02, z: Z + side * 0.038 })),
       ];
     };
@@ -159,7 +179,7 @@ export const stage: StageDefinition = {
           }
           if (p.elapsed >= 0) {
             p.elapsed += dt;
-            if (p.elapsed > CYCLE) p.elapsed = -1;
+            if (p.elapsed > (p.x === centers[3] ? OUTLET_RETURN + LIFT_SECONDS : CYCLE)) p.elapsed = -1;
           }
           pose(p).forEach((at, i) => p.bodies[i]!.setNextKinematicTranslation(at));
         }
