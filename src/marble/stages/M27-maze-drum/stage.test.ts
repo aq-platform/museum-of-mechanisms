@@ -2,10 +2,13 @@
 import { Mesh, MeshStandardMaterial } from "three";
 import { describe, expect, it, vi } from "vitest";
 import { NullBackend } from "../../../audio/null-backend";
+import { STAGES } from "../../../catalog";
 import { createRuntime } from "../../../core/runtime";
+import { fillerCircuit, fillerStrings } from "../../../../tests/fixtures/filler";
 import * as strings from "../../../strings/M27";
 import * as ui from "../../../strings/ui";
 import { createHeadlessMachine } from "../../harness";
+import { MARBLE_COUNT } from "../../constants";
 import { stageLayout } from "../../layout";
 import { MarbleMachine } from "../../machine";
 import { createMarbleBody } from "../../marble-body";
@@ -18,6 +21,31 @@ import { path, stage } from "./index";
 const modules = { "M27.ts": strings, "ui.ts": ui };
 
 describe("M27 maze drum", () => {
+  it("transfers marbles through M27 and a complete filler circuit without losses or port violations", async () => {
+    const h = await createHeadlessMachine({
+      stages: fillerCircuit([stage]),
+      strings: { ...fillerStrings(STAGES.filter(s => s.id !== stage.id).map(s => s.id)), ...modules },
+      search: "?seed=27",
+    });
+    try {
+      h.rt.sim.run(120);
+      const stats = h.machine.stats();
+      expect(stats.time).toBeCloseTo(120, 3);
+      expect(h.machine.marbles()).toHaveLength(MARBLE_COUNT);
+      expect(stats.lost).toEqual([]);
+      expect(stats.stuckEvents).toEqual([]);
+      expect(stats.portViolations).toEqual([]);
+      for (const { id } of STAGES) {
+        expect(h.rt.registry.isOperating(id), `${id} operating`).toBe(true);
+        expect(stats.passCounts[id], `${id} passes`).toBeGreaterThan(0);
+      }
+      expect(stats.laps).toBeGreaterThan(0);
+    } finally {
+      h.machine.physics.free();
+      h.rt.materials.dispose();
+    }
+  });
+
   it.each([0.1, stageLayout("M27").arrival.spread])("carries 50 paired arrivals %s s apart through the baffles within budget", async (spread) => {
     const wallStart = performance.now();
     const layout = stageLayout("M27");
