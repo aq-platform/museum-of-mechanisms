@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fillerCircuit, fillerStage, ringPorts } from "../../tests/fixtures/filler";
+import { fillerCircuit, fillerStage, layoutPorts } from "../../tests/fixtures/filler";
 import { MACHINE } from "../layout";
 import type { StageDefinition } from "./types";
 import { validateStages } from "./validate";
@@ -67,7 +67,7 @@ describe("validateStages", () => {
   });
 
   it("puts both ports inside the stage's own volumes", () => {
-    const other = ringPorts(20);
+    const other = layoutPorts(20);
     expect(() => {
       validateStages([patched("M01", { exit: other.exit })]);
     }).toThrow(/exit port is outside/);
