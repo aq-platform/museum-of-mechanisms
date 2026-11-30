@@ -194,10 +194,12 @@ export const stage: StageDefinition = {
     const tail = new Mesh(new CylinderGeometry(0.006, 0.006, 1, 12), steel);
     const tailPoint = armPoint(-0.09, 0, 0);
     tail.position.copy(tailPoint.clone().addScaledVector(U, 0.0325));
+    tail.castShadow = true;
     tail.scale.y = 0.065;
     tail.quaternion.setFromUnitVectors(Y, U);
     armGroup.add(tail);
     const counterweight = new Mesh(new BoxGeometry(0.04, 0.04, 0.03), steel);
+    counterweight.castShadow = true;
     counterweight.position.copy(armPoint(-0.1, 0, 0));
     counterweight.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(RADIAL, NORMAL, U));
     armGroup.add(counterweight);
@@ -213,6 +215,7 @@ export const stage: StageDefinition = {
       return m;
     };
     const axle = new Mesh(new CylinderGeometry(0.005, 0.005, 1, 12), steel);
+    axle.castShadow = true;
     axle.position.copy(PIVOT);
     axle.scale.y = 0.14;
     axle.quaternion.setFromUnitVectors(Y, U);
@@ -220,6 +223,7 @@ export const stage: StageDefinition = {
     base.position.copy(PIVOT).addScaledVector(D, -0.1);
     base.position.y = 2.61;
     base.quaternion.setFromAxisAngle(Y, -Math.atan2(D.z, D.x));
+    base.castShadow = true;
     base.receiveShadow = true;
     stand.add(post(0.07), post(-0.07), axle, base);
     ctx.root.add(stand);
@@ -227,9 +231,13 @@ export const stage: StageDefinition = {
     const springAnchor = PIVOT.clone().addScaledVector(D, 0.1).addScaledVector(Y, -0.22).addScaledVector(U, 0.065);
     const tailHook = armPoint(-0.09, 0, 0.065);
     const spring = new Spring({ coils: 14, radius: 0.008, wireRadius: 0.0012, restLength: 0.19, stiffness: 120 }, steel);
+    spring.mesh.traverse((object) => {
+      if (object instanceof Mesh) object.castShadow = true;
+    });
     ctx.root.add(spring.mesh);
 
     const latch = new Mesh(new BoxGeometry(0.012, 0.012, 0.03), steel);
+    latch.castShadow = true;
     ctx.root.add(latch);
     const latchHome = PIVOT.clone().add(armPoint(ARM_LENGTH - 0.03, -0.0125 - 2 * CUP.floor - 0.014, 0.03));
 

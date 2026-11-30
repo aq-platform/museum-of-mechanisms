@@ -41,13 +41,14 @@ export const RADIAL = D.clone().multiplyScalar(Math.cos(COCKED)).addScaledVector
 export const NORMAL = D.clone().multiplyScalar(Math.sin(COCKED)).addScaledVector(Y, -Math.cos(COCKED));
 export const PIVOT = CUP_REST.clone().addScaledVector(RADIAL, -ARM_LENGTH);
 
-/** The cup is a tray: floor, outer wall, inner lip and side walls; sizes in metres. */
+/** The cup is a tray: floor, outer wall, inner lip and side walls; sizes in metres.
+ * Its width catches the spread of landings from the full 0.3–0.8 m/s entry range. */
 export const CUP = {
   innerReach: 0.085,
-  halfWidth: 0.026,
+  halfWidth: 0.08,
   floor: 0.035,
   wall: 0.003,
-  wallHeight: 0.03,
+  wallHeight: 0.05,
 } as const;
 
 /** Point at (`r` along the arm, `n` along the cup normal, `u` across) of the cocked arm, relative to the pivot. */

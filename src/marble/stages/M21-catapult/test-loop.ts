@@ -1,9 +1,9 @@
 import type * as RAPIER from "@dimforge/rapier3d-deterministic-compat";
-import { fillerStage, fillerStrings, bridge } from "../../../../tests/fixtures/filler";
+import { fillerStrings, bridge } from "../../../../tests/fixtures/filler";
 import { STAGES } from "../../../catalog";
 import { GRAVITY, MARBLE, MARBLE_MASS } from "../../constants";
 import { addRail } from "../../rail";
-import type { Box3, Port, StageDefinition, StageInstance, Vec3Like } from "../../types";
+import type { Box3, Port, StageContext, StageDefinition, StageInstance, Vec3Like } from "../../types";
 
 /** Stage ids in the order a marble meets them after M21, round a closed loop back to M20, which feeds M21. */
 const LOOP_IDS = ["M22", "M23", "M24", "M25", "M26", "M27", "M28", "M29", "M30", "M01", "M02", "M20"] as const;
@@ -15,6 +15,52 @@ const SLOT_SPACING = 0.06;
 const PIN_DROP = 0.05;
 /** Marbles on the magazine's rail are held at this speed (m/s), as the fillers hold theirs: the rail curves, and a bare marble slows on it. */
 const CRUISE_SPEED = 0.55;
+
+interface Segment { a: Vec3Like; dir: Vec3Like; length: number }
+const rails = new WeakMap<readonly Vec3Like[], { segments: Segment[]; box: Box3 }>();
+
+/** A rail guide and cruise drive for this test loop, including its magazine. */
+function cruise(path: readonly Vec3Like[], ctx: StageContext, dt: number): void {
+  let rail = rails.get(path);
+  if (rail === undefined) {
+    const segments = path.slice(1).map((b, i) => {
+      const a = path[i]!;
+      const length = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+      return { a, length, dir: { x: (b.x - a.x) / length, y: (b.y - a.y) / length, z: (b.z - a.z) / length } };
+    });
+    rail = { segments, box: {
+      min: { x: Math.min(...path.map((p) => p.x)) - 0.05, y: Math.min(...path.map((p) => p.y)) - 0.05, z: Math.min(...path.map((p) => p.z)) - 0.05 },
+      max: { x: Math.max(...path.map((p) => p.x)) + 0.05, y: Math.max(...path.map((p) => p.y)) + 0.05, z: Math.max(...path.map((p) => p.z)) + 0.05 },
+    } };
+    rails.set(path, rail);
+  }
+  const { min, max } = rail.box;
+  for (const { body } of ctx.marbles()) {
+    const p = body.translation();
+    if (p.x < min.x || p.x > max.x || p.y < min.y || p.y > max.y || p.z < min.z || p.z > max.z) continue;
+    let best: { dir: Vec3Like; offset: Vec3Like; distance: number } | null = null;
+    for (const { a, dir, length } of rail.segments) {
+      const x = p.x - a.x, y = p.y - a.y, z = p.z - a.z;
+      const along = Math.max(0, Math.min(length, x * dir.x + y * dir.y + z * dir.z));
+      const offset = { x: x - along * dir.x, y: y - along * dir.y, z: z - along * dir.z };
+      const distance = Math.hypot(offset.x, offset.y, offset.z);
+      if (distance < 0.05 && (best === null || distance < best.distance)) best = { dir, offset, distance };
+    }
+    if (best === null) continue;
+    const { dir, offset } = best;
+    const v = body.linvel();
+    const along = v.x * dir.x + v.y * dir.y + v.z * dir.z;
+    const accel = GRAVITY * dir.y + Math.min(1.5, 6 * (CRUISE_SPEED - along));
+    const projection = offset.x * dir.x + offset.y * dir.y + offset.z * dir.z;
+    let gx = -400 * (offset.x - dir.x * projection) - 40 * (v.x - dir.x * along);
+    let gy = -400 * (offset.y - dir.y * projection) - 40 * (v.y - dir.y * along);
+    let gz = -400 * (offset.z - dir.z * projection) - 40 * (v.z - dir.z * along);
+    const magnitude = Math.hypot(gx, gy, gz);
+    if (magnitude > 30) { gx *= 30 / magnitude; gy *= 30 / magnitude; gz *= 30 / magnitude; }
+    const k = MARBLE_MASS * dt;
+    body.applyImpulse({ x: (gx + dir.x * accel) * k, y: (gy + dir.y * accel) * k, z: (gz + dir.z * accel) * k }, true);
+  }
+}
 
 const deg = (d: number): number => (d * Math.PI) / 180;
 
@@ -77,27 +123,7 @@ function magazine(entry: Port, exit: Port): StageDefinition {
         },
         step(dt) {
           time += dt;
-          for (const { body } of ctx.marbles()) {
-            const p = body.translation();
-            for (let i = 0; i + 1 < path.length; i++) {
-              const a = path[i] as Vec3Like;
-              const b = path[i + 1] as Vec3Like;
-              const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
-              const len = Math.hypot(d.x, d.y, d.z);
-              const dir = { x: d.x / len, y: d.y / len, z: d.z / len };
-              const rel = { x: p.x - a.x, y: p.y - a.y, z: p.z - a.z };
-              const along = rel.x * dir.x + rel.y * dir.y + rel.z * dir.z;
-              if (along < 0 || along > len) continue;
-              const off = Math.hypot(rel.x - dir.x * along, rel.y - dir.y * along, rel.z - dir.z * along);
-              if (off > 0.05) continue;
-              const v = body.linvel();
-              const speed = v.x * dir.x + v.y * dir.y + v.z * dir.z;
-              const accel = GRAVITY * dir.y + Math.max(-1.5, Math.min(1.5, 6 * (CRUISE_SPEED - speed)));
-              const k = MARBLE_MASS * accel * dt;
-              body.applyImpulse({ x: dir.x * k, y: dir.y * k, z: dir.z * k }, true);
-              break;
-            }
-          }
+          cruise(path, ctx, dt);
           slots.forEach((slot, j) => {
             const release = FIRST_RELEASE + (slots.length - 1 - j) * FEED_INTERVAL;
             if (time >= release && time < release + dt * 1.5) {
@@ -113,8 +139,8 @@ function magazine(entry: Port, exit: Port): StageDefinition {
 /**
  * M21 and a loop of test-only fillers that carries its marbles round and back to its entry: a stadium of gentle arcs and
  * straight legs that descends by exactly the height M21 climbs, with a magazine on the bottom arc that lets a marble go every
- * `FEED_INTERVAL` seconds. The fillers of `fillerCircuit` cannot do this, because a lone real stage far from their flat ring
- * makes the filler on either side of it hook back on itself.
+ * `FEED_INTERVAL` seconds. The local magazine controls arrival spacing independently of the full circuit
+ * and its five-second magazine releases.
  */
 export function loopAroundM21(stage: StageDefinition): StageDefinition[] {
   const { entry, exit } = stage;
@@ -147,9 +173,26 @@ export function loopAroundM21(stage: StageDefinition): StageDefinition[] {
   });
   return [
     stage,
-    ...LOOP_IDS.map((id, i) => {
+    ...LOOP_IDS.map((id, i): StageDefinition => {
       const ports2 = { entry: ports[i] as Port, exit: ports[i + 1] as Port };
-      return id === "M30" ? magazine(ports2.entry, ports2.exit) : fillerStage(id, ports2);
+      if (id === "M30") return magazine(ports2.entry, ports2.exit);
+      // This local loop uses its own ports, so derive its bounds from its own rail.
+      const path = bridge(ports2.entry, ports2.exit);
+      const box: Box3 = {
+        min: { x: Math.min(...path.map((p) => p.x)) - 0.1, y: Math.min(...path.map((p) => p.y)) - 0.1, z: Math.min(...path.map((p) => p.z)) - 0.1 },
+        max: { x: Math.max(...path.map((p) => p.x)) + 0.1, y: Math.max(...path.map((p) => p.y)) + 0.1, z: Math.max(...path.map((p) => p.z)) + 0.1 },
+      };
+      return {
+        id, ...ports2, volumes: [box],
+        plate: { position: ports2.entry.position, yaw: 0 },
+        sound: { pass: { preset: "tick", gain: 0.2 } },
+        create(ctx): StageInstance {
+          return {
+            build(world) { addRail(ctx.rapier, world, path); },
+            step(dt) { cruise(path, ctx, dt); },
+          };
+        },
+      };
     }),
   ];
 }

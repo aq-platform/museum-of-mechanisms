@@ -45,7 +45,7 @@ describe("M21 Catapult", () => {
 
     const stats = h.machine.stats();
     expect(stats.passCounts["M21"]).toBeGreaterThanOrEqual(50);
-    expect(stats.lost).toEqual([]);
+    expect(stats.lost, JSON.stringify(h.machine.marbles().filter((m) => stats.lost.includes(m.id)))).toEqual([]);
     expect(stats.stuckEvents).toEqual([]);
     expect(stats.portViolations).toEqual([]);
     expect(h.rt.registry.isOperating("M21")).toBe(true);
@@ -110,7 +110,7 @@ describe("M21 Catapult", () => {
     }
     const stats = h.machine.stats();
     expect(stats.passCounts["M21"]).toBeGreaterThanOrEqual(9);
-    expect(stats.lost).toEqual([]);
+    expect(stats.lost, JSON.stringify(h.machine.marbles().filter((m) => stats.lost.includes(m.id)))).toEqual([]);
     expect(stats.stuckEvents).toEqual([]);
     expect(Math.max(...transits(h.machine))).toBeLessThanOrEqual(layout.worstCase);
     expect(FEED_INTERVAL).toBe(layout.arrival.spacing);
