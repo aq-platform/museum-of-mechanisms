@@ -71,7 +71,7 @@ it("menu and lobby launch the tour; controls and keys pause, navigate continuous
   expect(lobby.hidden).toBe(false);
   lobby.click();
   expect(rt.tour.status).toBe("running");
-  expect(createHook(rt).goTo("T42")).toBe(false);
+  expect(createHook(rt).goTo("T42")).toBe(true);
   for (const b of [start, lobby, ...rt.ui.layer("tour").element.querySelectorAll("button")]) {
     expect(b.tabIndex).toBe(0);
     expect(b.textContent!.length).toBeGreaterThan(0);
