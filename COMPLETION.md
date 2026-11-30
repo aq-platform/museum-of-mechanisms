@@ -200,6 +200,42 @@ No additional item-level failures are asserted without an audit.
 - Approach timing waits for live entry-port arrivals before the framed dwell, bounded by the layout's worst-case lap. The framed stop itself remains capped at 20 s. Missing stages retain their honest non-operating dwell. T72 waits for an M01 entry and finishes at the selected marble's return from M30.
 - No rendered-browser occlusion, GPU performance or full-museum audit was run. Production stages remain separate work. Git metadata is absent; modified source and available before/after diffs were reviewed directly. No commit, push or result-client submission was made.
 
+## Main build/test repair (M15; related R27)
+
+This scoped follow-up repairs main's build-and-test run. It does not claim a
+production M15 stepped lift or the full 30-minute R27 requirement. The item
+statuses and totals above are inherited from main.
+
+- On the integrated main, `npm test -- --reporter=default` first failed one
+  test: the M27 full-circuit stage test timed out (37 s, 40 s alone, against
+  the 30 s default). The full circuit took 131 s. `src/systems/exhibits.test.ts`
+  passed while logging "E01 … E40 could not be built: 2D canvas is not
+  available": with no canvas mock, no exhibit was built.
+- CPU profiles of the circuit and M27 runs put 57–73% of the time in Rapier's
+  `World.step()`. A third of the run went to its post-step `mapNewSoftBodies()`
+  pass, which re-wraps all 187 bodies and 1,752 colliders through wasm-to-JS
+  calls on every step, for soft-body tearing. No museum code uses soft bodies.
+  `MarbleMachine` now calls the same `physicsPipeline.step` directly. A 30 s
+  full-circuit comparison against `World.step()` gave identical translations,
+  velocities, rotations and machine stats for every body, 4.1 s against 16.4 s.
+- The fixed filler rail geometry and guide bounds are precomputed outside the
+  120 Hz loop (from the earlier attempt). An eleven-marble M14/M15/M16
+  regression at two-second spacing checks M15 stuck events, both pass counts
+  and handoff speeds. The historical M15 stuck events did not reproduce.
+- With these changes the all-filler test runs in 9–11 s and keeps the 30 s
+  default; its earlier 60 s override is removed. The M27 circuit runs in
+  15–19 s. The 300-simulated-second full circuit takes 51–54 s, most of it
+  Rapier's solver, so it has a measured 120 s budget (down from 240 s).
+- `src/systems/exhibits.test.ts` now mocks the 2D canvas, like the other system
+  tests, and asserts that no exhibit fails to build. Without the mock it fails,
+  listing all 40 exhibits.
+- `npm run build -- --outDir /tmp/aq-dist --emptyOutDir` passed; Vite's
+  bundle-size warning remains. Final `npm test -- --reporter=default`: 101 files
+  and 812 tests passed (exit 0, 881 s).
+- No assertions were removed or weakened. No browser/GPU checks or 30-minute
+  production audit were run. Git metadata is absent; changes were reviewed
+  against the read-only copy of main.
+
 Totals: Done: 74, Partial: 69, Not done: 31.
 
 Work is incomplete
