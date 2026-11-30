@@ -126,7 +126,10 @@ export class GateMonitor {
         const gap = Math.abs((tips[i] as number) - side);
         const before = state.along[i] as number;
         state.along[i] = along;
-        if (Math.abs(side) > 2 * CONTACT) return;
+        // Other stages can cross the gate in plan view at a different height.
+        // Only marbles on this rail can wait at or pass one of its pendulums.
+        const railY = pivot.y - PENDULUM.length - PENDULUM.bottom;
+        if (Math.abs(side) > 2 * CONTACT || Math.abs(m.position.y - railY) > 2 * MARBLE.radius) return;
         if (before < 0 && along >= 0) {
           if (gap >= CONTACT - CLEAR_MARGIN) this.gap++;
           else if (gap >= PASSED_THROUGH) this.grazed++;

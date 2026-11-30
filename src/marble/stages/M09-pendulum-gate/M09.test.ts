@@ -25,7 +25,7 @@ async function machine(options: { interval?: number; cruise?: number; search?: s
   return createHeadlessMachine({
     stages: [stage, loop.definition],
     strings: { ...strings, ...fillerStrings(["M30"]) },
-    ...(options.search === undefined ? {} : { search: options.search }),
+    search: options.search ?? "?seed=1",
     ...(options.audio === undefined ? {} : { audioBackend: options.audio }),
   });
 }
@@ -151,6 +151,12 @@ describe("M09 gate", () => {
           entered.delete(m.id);
         }
       }
+      // The framework exempts declared hold zones from stuck detection. Bound
+      // every ongoing visit too, so a marble cannot wait at a gate forever
+      // while the other marbles supply all fifty passes.
+      for (const [id, arrival] of entered) {
+        expect(time - arrival, `marble ${id} transit`).toBeLessThanOrEqual(layout.worstCase);
+      }
     }
     const wall = performance.now() - started;
     const stats = h.machine.stats();
@@ -165,6 +171,7 @@ describe("M09 gate", () => {
     // They leave at the port speed.
     const exits = h.machine.passes().filter((p) => p.stage === "M09");
     expect(exits.length).toBeGreaterThanOrEqual(50);
+    expect(new Set(exits.map((p) => p.marble)).size).toBe(MAGAZINE_MARBLES);
     for (const p of exits) {
       expect(p.speed).toBeGreaterThanOrEqual(PORT_SPEED.min);
       expect(p.speed).toBeLessThanOrEqual(PORT_SPEED.max);
