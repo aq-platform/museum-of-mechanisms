@@ -22,7 +22,7 @@ export const TRACK = {
   upperGrade: 0.01,
   /** The tray starts this far before the lip (m) and ends at this z (m); the lower rail begins this far before the end. */
   trayBeforeLip: 0.05,
-  trayEnd: 0.65,
+  trayEnd: 0.66,
   railOverlap: 0.06,
   /** Straight rail before the first bend and after the second (m), and the radius of both bends (m). */
   lead: 0.08,
