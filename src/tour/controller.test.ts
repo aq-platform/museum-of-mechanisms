@@ -28,13 +28,13 @@ function run(seed = 42, reduced = false) {
     rotation = rt.camera.quaternion.clone();
     if (rt.sim.stepCount % 120 === 0) path.push([...rt.camera.position, ...rt.camera.quaternion]);
   }
-  expect(rt.tour.status).toBe("finished");
+  expect(rt.tour.status, `T${rt.tour.currentStop} at ${rt.sim.time}s`).toBe("finished");
   expect(rt.sim.time).toBeGreaterThanOrEqual(840);
   expect(rt.sim.time).toBeLessThanOrEqual(1320);
-  expect(rt.tour.log.map((l) => l.stop)).toEqual([0, ...Array.from({ length: 41 }, (_, i) => i + 1), 73]);
+  expect(rt.tour.log.map((l) => l.stop)).toEqual(Array.from({ length: 74 }, (_, i) => i));
   for (const l of rt.tour.log) {
-    expect(l.end - l.start).toBeGreaterThanOrEqual(l.stop > 0 && l.stop <= 40 && [8, 15, 19, 28, 32, 35, 36, 40].includes(l.stop) ? 12 : 6);
-    if (l.subject !== null) expect(l.operating).toBe(l.subject === "E01");
+    expect(l.end - l.start).toBeGreaterThanOrEqual(l.stop > 0 && l.stop <= 40 && [8, 15, 19, 28, 32, 35, 36, 40].includes(l.stop) ? 12 : l.stop >= 42 && l.stop <= 71 ? 5 : 6);
+    if (l.subject !== null) expect(l.operating).toBe(["E01", "M01"].includes(l.subject));
   }
   expect(rt.ui.layer("captions").element.textContent).toContain("1/40 exhibits and 1/30 stages");
   return { log: rt.tour.log, path };
