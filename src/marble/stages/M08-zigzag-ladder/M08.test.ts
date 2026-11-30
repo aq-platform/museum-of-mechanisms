@@ -2,18 +2,20 @@
 import type { RigidBody } from "@dimforge/rapier3d-deterministic-compat";
 import { Group, Mesh } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { fillerCircuit } from "../../../../tests/fixtures/filler";
+import { fillerCircuit, fillerStrings } from "../../../../tests/fixtures/filler";
 import { NullBackend } from "../../../audio/null-backend";
 import { createRuntime } from "../../../core/runtime";
 import { FIXED_DT } from "../../../core/sim";
 import * as strings from "../../../strings/M08";
 import { GRAVITY, PORT_SPEED, STUCK_AFTER, STUCK_DISTANCE, WORLD } from "../../constants";
 import { stageLayout } from "../../layout";
+import { createHeadlessMachine } from "../../harness";
 import { createMarbleBody } from "../../marble-body";
 import { loadRapier } from "../../rapier";
 import { addRail, RAIL_SEAT } from "../../rail";
 import { inBox } from "../../tracker";
 import { validateStages } from "../../validate";
+import type { StageModule } from "../../types";
 import { stage } from "./index";
 import { RAMP_COUNT, TRACK, laneX, rampDir, ramps } from "./track";
 
@@ -40,6 +42,27 @@ async function fixture() {
 }
 
 describe("M08 Zigzag ladder", () => {
+  it("accepts the real vortex funnel's handoff without backing up or stalling on the entrance rail", async () => {
+    const built = Object.values(import.meta.glob<StageModule>("../*/index.ts", { eager: true })).map((m) => m.stage);
+    const h = await createHeadlessMachine({
+      stages: fillerCircuit(built),
+      strings: { ...fillerStrings(), "../strings/M08.ts": strings },
+      search: "?seed=1",
+    });
+    try {
+      // The circulating marble initially seated in M13 reaches M08 after the magazine's eleven marbles.
+      // In the original inlet it settled on the level rail and was reported stuck at 148.45 s.
+      h.rt.sim.run(150);
+      const stats = h.machine.stats();
+      expect(stats.lost).toEqual([]);
+      expect(stats.stuckEvents).toEqual([]);
+      expect(stats.portViolations).toEqual([]);
+      expect(stats.passCounts["M08"]).toBeGreaterThanOrEqual(12);
+    } finally {
+      h.machine.physics.free();
+    }
+  });
+
   it("conforms to the planned ports and standard filler circuit", () => {
     expect(stage.id).toBe("M08");
     expect(stage.entry).toEqual(layout.entry);

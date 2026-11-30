@@ -21,7 +21,7 @@ export const TRACK = {
   /** Distance between lanes; the half circles that join them have half of it as radius. */
   pitch: (ENTRY.position.x - EXIT.position.x) / (RAMP_COUNT - 1),
   /** z where the first ramp starts (the entry rail overlaps it), and where the last one ends (the exit rail overlaps it). */
-  firstStart: -0.03,
+  firstStart: -0.005,
   lastEnd: -0.12,
   /** z where the ramps that go north end and where the ones that go south end. */
   north: -0.44,
@@ -32,8 +32,11 @@ export const TRACK = {
   rampDrop: [0.12, 0.06, 0.06, 0.06, 0.04, 0.01],
   /** Fall of the floor of each tray, from its start to the next ramp (m). */
   turnDrop: 0.06,
-  /** The standard rail of the entry stops here (marble centre), a little after the first floor begins. */
-  railEnd: -0.07,
+  /**
+   * The entry rail ends just after the first floor begins. Keep this level run short: a handoff from M07 can lose
+   * speed at the rail joint, and must reach the descending ramp before it settles on the flat.
+   */
+  railEnd: -0.015,
   /** The last tray ends here, and the standard rail of the exit starts a little before that. */
   trayEnd: -0.03,
   exitRail: -0.08,
