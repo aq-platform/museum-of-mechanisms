@@ -170,6 +170,10 @@ export class RaceController {
       return;
     }
 
+    // Keep the current pair's finish record until both lanes have finished (or timed out).
+    // A following pair can wait behind the raised pins without replacing that record.
+    if (this.current !== null) return;
+
     const seated = { cycloid: this.seated(marbles, "cycloid"), straight: this.seated(marbles, "straight") };
     const count = Number(seated.cycloid !== null) + Number(seated.straight !== null);
     if (count === 2) {

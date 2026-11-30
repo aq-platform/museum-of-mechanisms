@@ -97,6 +97,25 @@ describe("RaceController", () => {
     expect(c.winner).toBeNull();
   });
 
+  it("finishes recording a race before releasing the next seated pair", () => {
+    const winners: string[] = [];
+    const c = new RaceController(track, () => undefined, (lane) => winners.push(lane));
+    c.update(DT, [seatedAt(1, "cycloid"), seatedAt(2, "straight")]);
+    const next = [seatedAt(3, "cycloid"), seatedAt(4, "straight")];
+    // The previous pair has cleared the pockets but has not reached the finish.
+    run(c, 0.5, () => [away(1), away(2)]);
+    c.update(DT, [away(1), away(2), ...next]);
+    expect(c.pinsDown).toBe(false);
+    expect(c.pairsRaced).toBe(1);
+    c.update(DT, [crossing(1, track.finishZ + 0.01), away(2), ...next]);
+    expect(winners).toEqual(["cycloid"]);
+    expect(c.pairsRaced).toBe(1);
+    c.update(DT, [crossing(1, track.finishZ + 0.1), crossing(2, track.finishZ + 0.01), ...next]);
+    expect(c.pairsRaced).toBe(2);
+    expect(c.pinsDown).toBe(true);
+    expect(c.times.cycloid).toBeLessThan(c.times.straight);
+  });
+
   it("lets a marble that has waited too long for a partner race alone, with no winner", () => {
     const winners: string[] = [];
     const c = new RaceController(track, () => undefined, (lane) => winners.push(lane));
