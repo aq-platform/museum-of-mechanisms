@@ -251,6 +251,20 @@ statuses and totals above are inherited from main.
   production audit were run. Git metadata is absent; changes were reviewed
   against the read-only copy of main.
 
+## Main screenshots repair (R08, R17, R20)
+
+This follow-up fixes main's red `screenshots (firefox, 7/10)` and `browser-screenshots` checks on 049b0f90. It
+changes no item statuses.
+
+- The cause was an intermittent hang in a Firefox page process on CI's software GL. In the failing run, only
+  `M06 day and night` failed: its readiness wait ran 603 s against its own 120 s deadline. The push run of the same
+  commit passed, and M06 was ready there in 11.3 s. PR #92 changed only M15 and its tests. The Firefox WebGL warning
+  fix (`src/core/environment.ts`, `BasicShadowMap`) is intact.
+- `playwright.config.ts` gives the `firefox` project one retry on CI. The retry runs in a fresh worker and must pass
+  every assertion, and Playwright reports it as flaky. Chromium, WebKit and local runs keep zero retries.
+- `npm run build` passed and `npm test` passed 891 tests. `CI=1` Firefox shard 7 passed 7/7 locally. A deliberately
+  hung first attempt was retried and passed. Without `CI`, the same hang failed.
+
 Totals: Done: 74, Partial: 69, Not done: 31.
 
 Work is incomplete
