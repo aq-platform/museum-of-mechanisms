@@ -119,9 +119,9 @@ h.machine.stats();                   // passCounts, laps, lost, stuckEvents, por
 
 `createHeadlessMachine` (`harness.ts`) builds a runtime with no renderer and a machine with the plates off (they need a canvas).
 `tests/fixtures/filler.ts` has the test-only **filler**: a standard rail from an entry port to an exit port with a cruise
-controller that holds marbles at a steady speed, standing in for a stage that is not built yet. `fillerCircuit(real)` returns all 30
-stages: yours, and a filler for every other id. A filler next to a real stage takes that stage's port; between two fillers it uses a flat ring
-(`ringPorts`). The filler M30 holds 11 marbles behind pins and releases them about 5 s apart; M13 holds one.
+controller that holds marbles at a steady speed and on the rail line, standing in for a stage that is not built yet. `fillerCircuit(real)` returns all 30
+stages: yours, and a filler for every other id. A filler has its stage's ports, volumes and hold zones from `layout.ts`
+(`layoutPorts`), so it fits next to any real stage built on the plan; next to a real stage it takes that stage's port. The filler M30 holds 11 marbles behind pins and releases them about 5 s apart; M13 holds one.
 `tests/circuit.test.ts` runs every built stage plus fillers for 5 simulated minutes on every PR and fails on a lost or stuck
 marble, a stage that is not operating, a stage that nobody passed, or a pass outside 0.3–0.8 m/s: a port mismatch shows on the PR that causes it.
 
