@@ -3,7 +3,7 @@ import { DIRECTORY_BOARD } from "../layout";
 import { TourController } from "../tour/controller";
 import { TourUi } from "../tour/ui";
 
-/** T00–T41, T73; starts after the menu, registries and Escape/free-roam handoff. */
+/** T00–T73; starts after the menu, registries and Escape/free-roam handoff. */
 export const system: System = {
   name: "tour",
   order: 30,

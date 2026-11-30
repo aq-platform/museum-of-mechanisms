@@ -1,8 +1,11 @@
+import { Quaternion, Vector3 } from "three";
+import { worstCaseLap } from "../marble/layout";
+import { followShot, stageEntryNearby, stageHasMarble } from "./marble";
 import type { Runtime } from "../core/runtime";
 import type { TourHost } from "../core/tour-state";
 import { planTour, pose, sampleLeg, transfer, type Leg, type Pose, type Stop } from "./planner";
 
-export type TourRuntime = Pick<Runtime, "tour" | "sim" | "mode" | "camera" | "registry">;
+export type TourRuntime = Pick<Runtime, "tour" | "sim" | "mode" | "camera" | "registry" | "marble">;
 
 /** Fixed-step tour playback. Pausing freezes only the tour; the museum simulation keeps running. */
 export class TourController implements TourHost {
@@ -15,6 +18,15 @@ export class TourController implements TourHost {
   private dwelling = false;
   private start = 0;
   private operating = true;
+  private seenMarble = false;
+  private previousStages = new Map<number, string | null>();
+  private followed: number | null = null;
+  private followedLastStage: string | null = null;
+  private followFinished = false;
+  private overviewApproach = false;
+  private approachElapsed = 0;
+  private transferWait = 0;
+  followStage: string | null = null;
 
   constructor(readonly rt: TourRuntime, readonly reduced: boolean) {
     rt.tour.attach(this);
@@ -29,12 +41,14 @@ export class TourController implements TourHost {
     });
   }
 
+  get followedMarble(): number | null { return this.followed; }
+
   private currentPose(): Pose {
     return { position: { ...this.rt.camera.position }, rotation: this.rt.camera.quaternion.clone(), fov: this.rt.camera.fov };
   }
 
   supports(number: number): boolean {
-    return Number.isInteger(number) && ((number >= 0 && number <= 41) || number === 73);
+    return Number.isInteger(number) && (number >= 0 && number <= 73);
   }
 
   startAt(number: number): void {
@@ -68,6 +82,15 @@ export class TourController implements TourHost {
     this.legIndex = 0;
     this.elapsed = 0;
     this.dwelling = false;
+    this.seenMarble = false;
+    this.followed = null;
+    this.followedLastStage = null;
+    this.followFinished = false;
+    this.overviewApproach = false;
+    this.approachElapsed = 0;
+    this.transferWait = 0;
+    this.followStage = null;
+    this.previousStages = new Map(this.rt.marble.marbles().map((m) => [m.id, m.stage]));
     this.rt.tour.status = "running";
     this.rt.tour.currentStop = stop.number;
     this.rt.tour.changes.emit();
@@ -96,24 +119,77 @@ export class TourController implements TourHost {
     if (!this.dwelling) {
       const l = this.legs[this.legIndex];
       if (l !== undefined) {
+        const marbles = this.rt.marble.marbles();
+        // A smooth leg ends at rest. Hold before the final approach when the train is still far away.
+        // This paces travel; the stage's five-to-twenty-second framed dwell starts after arrival.
+        if (stop.number > 42 && stop.number <= 71 && this.legIndex === this.legs.length - 1 && this.elapsed === 0
+          && this.rt.registry.isOperating(stop.subject!) && marbles.length > 0
+          && this.transferWait < worstCaseLap() && !stageEntryNearby(stop.subject!, marbles)) {
+          this.transferWait += dt;
+          this.previousStages = new Map(marbles.map((m) => [m.id, m.stage]));
+          return;
+        }
         this.elapsed = Math.min(l.duration, this.elapsed + dt);
         this.apply(sampleLeg(l, this.elapsed));
+        this.previousStages = new Map(this.rt.marble.marbles().map((m) => [m.id, m.stage]));
         if (this.elapsed >= l.duration) { this.legIndex++; this.elapsed = 0; }
         return;
       }
       this.dwelling = true;
       this.start = this.rt.sim.time;
-      this.elapsed = 0;
+      this.elapsed = -dt;
       this.operating = stop.subject === null || this.rt.registry.isOperating(stop.subject);
       if (stop.subject !== null && this.operating) this.rt.registry.list().find((m) => m.id === stop.subject)?.onTourDwell?.();
       this.rt.tour.changes.emit();
     }
     if (stop.subject !== null) this.operating &&= this.rt.registry.isOperating(stop.subject);
-    this.elapsed = Math.min(stop.dwell, this.elapsed + dt);
-    this.apply(pose(stop.shot(this.elapsed / stop.dwell)));
-    if (this.elapsed >= stop.dwell) {
+    const marbles = this.rt.marble.marbles();
+    const entering = marbles.find((m) => m.stage === "M01" && this.previousStages.get(m.id) !== "M01");
+    this.elapsed += dt;
+    let done = this.elapsed >= stop.dwell;
+    if (stop.number >= 42 && stop.number <= 71) {
+      this.seenMarble ||= stageHasMarble(stop.subject!, marbles);
+      done = (this.elapsed + 1e-9 >= stop.dwell && (this.seenMarble || !this.operating)) || this.elapsed + 1e-9 >= 20;
+    }
+    if (stop.number === 41 && this.elapsed >= stop.dwell) {
+      // Use the overview flight to reach M01 before synchronizing with the train.
+      if (!this.overviewApproach) {
+        this.overviewApproach = true;
+        this.legs = transfer(this.currentPose(), pose(this.stops[this.index + 1]!.shot(0)));
+        this.legIndex = 0;
+      }
+      const approach = this.legs[this.legIndex];
+      if (approach !== undefined) {
+        this.approachElapsed = Math.min(approach.duration, this.approachElapsed + dt);
+        this.apply(sampleLeg(approach, this.approachElapsed));
+        if (this.approachElapsed >= approach.duration) { this.legIndex++; this.approachElapsed = 0; }
+        done = false;
+      } else done = entering !== undefined || marbles.length === 0;
+    }
+    if (stop.number === 72) {
+      if (this.followed === null && entering !== undefined) this.followed = entering.id;
+      const marble = marbles.find((m) => m.id === this.followed);
+      if (marble !== undefined) {
+        if (marble.stage === "M01" && this.followedLastStage === "M30") this.followFinished = true;
+        if (marble.stage !== null) this.followedLastStage = marble.stage;
+        if (marble.stage !== null && this.followStage !== marble.stage) {
+          this.followStage = marble.stage;
+          this.rt.tour.changes.emit();
+        }
+        const desired = pose(followShot(marble.position));
+        const position = new Vector3().copy(this.rt.camera.position);
+        const delta = new Vector3().copy(desired.position).sub(position);
+        position.add(delta.clampLength(0, 3 * dt));
+        const rotation = new Quaternion().copy(this.rt.camera.quaternion);
+        rotation.rotateTowards(desired.rotation, Math.PI / 4 * dt);
+        this.apply({ position, rotation, fov: desired.fov });
+      }
+      done = this.followFinished || (marbles.length === 0 && this.elapsed >= 20);
+    } else if (!this.overviewApproach) this.apply(pose(stop.shot(Math.min(1, this.elapsed / stop.dwell))));
+    this.previousStages = new Map(marbles.map((m) => [m.id, m.stage]));
+    if (done) {
       this.closeStop();
-      if (this.index + 1 < this.stops.length) this.select(this.index + 1);
+      if (this.index + 1 < this.stops.length) this.select(this.index + 1, stop.number === 41 || stop.number === 72);
       else { this.rt.tour.status = "finished"; this.rt.tour.changes.emit(); }
     }
   }
