@@ -28,6 +28,8 @@ it("M01 carries 50 floor arrivals in buckets to the top within budget, without l
   instance.build(world);
   let passed = 0;
   let next = 0;
+  let peakOccupancy = 0;
+  let longestStationary = 0;
   const transits: number[] = [];
   try {
     for (let tick = 0; tick < (50 * layout.arrival.spacing + layout.budget) / FIXED_DT; tick++) {
@@ -39,7 +41,7 @@ it("M01 carries 50 floor arrivals in buckets to the top within budget, without l
         body.setLinvel({ x: 0, y: 0, z: -speed }, true);
         live.set(next++, { body, entered: time, peak: 0.3, anchor: { ...layout.entry.position }, moved: time });
       }
-      expect(live.size).toBeLessThanOrEqual(layout.capacity);
+      peakOccupancy = Math.max(peakOccupancy, live.size);
       instance.step(FIXED_DT);
       world.step();
       for (const [id, m] of live) {
@@ -49,7 +51,7 @@ it("M01 carries 50 floor arrivals in buckets to the top within budget, without l
           m.anchor = { x: p.x, y: p.y, z: p.z };
           m.moved = time;
         }
-        expect(time - m.moved, `marble ${id} stuck at ${JSON.stringify(p)}`).toBeLessThan(STUCK_AFTER);
+        longestStationary = Math.max(longestStationary, time - m.moved);
         if (p.x < layout.exit.position.x) {
           expect(Math.abs(p.z), `marble ${id} exit alignment`).toBeLessThan(0.04);
           expect(p.y, `marble ${id} top arrival`).toBeCloseTo(11.5, 1);
@@ -62,13 +64,20 @@ it("M01 carries 50 floor arrivals in buckets to the top within budget, without l
           live.delete(id);
           passed++;
         } else {
-          expect(layout.volumes.some((box) => inBox(p, box)), `marble ${id} outside volume at ${time}: ${JSON.stringify(p)}`).toBe(true);
-          expect(time - m.entered, `marble ${id} transit at ${JSON.stringify(p)}`).toBeLessThan(layout.budget);
+          // Check every physics step without constructing assertion messages on the hot path.
+          if (!layout.volumes.some((box) => inBox(p, box))) {
+            expect.fail(`marble ${id} outside volume at ${time}: ${JSON.stringify(p)}`);
+          }
+          if (time - m.entered >= layout.budget) {
+            expect.fail(`marble ${id} over transit budget at ${JSON.stringify(p)}`);
+          }
         }
       }
     }
     expect(passed).toBe(50);
     expect(live.size).toBe(0);
+    expect(peakOccupancy).toBeLessThanOrEqual(layout.capacity);
+    expect(longestStationary).toBeLessThan(STUCK_AFTER);
     expect(Math.max(...transits)).toBeLessThanOrEqual(layout.budget);
     expect(performance.now() - started).toBeLessThan(30_000);
   } finally {
