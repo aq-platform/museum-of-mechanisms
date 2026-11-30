@@ -146,9 +146,11 @@ export function createRelay(ctx: StageContext): StageInstance {
         w.createCollider(surface(r.ColliderDesc.cuboid(0.19, 0.025, 0.002).setTranslation(p.x, p.y, p.z)));
         mesh(new BoxGeometry(0.38, 0.05, 0.004), "glass", p);
       }
-      const roof = { x: -1.6775, y: Y + 0.018, z: Z };
-      w.createCollider(surface(r.ColliderDesc.cuboid(0.1775, 0.002, 0.024).setTranslation(roof.x, roof.y, roof.z)));
-      mesh(new BoxGeometry(0.355, 0.004, 0.048), "glass", roof);
+      // Leave more than one marble radius clear of the entry plane so the low roof cannot
+      // brake an upstream marble before its centre crosses the shared port.
+      const roof = { x: -1.685, y: Y + 0.018, z: Z };
+      w.createCollider(surface(r.ColliderDesc.cuboid(0.17, 0.002, 0.024).setTranslation(roof.x, roof.y, roof.z)));
+      mesh(new BoxGeometry(0.34, 0.004, 0.048), "glass", roof);
       addRail(r, w, outlet);
       // Open guide cheeks keep the short, tight outlet bend on the standard rail.
       for (let i = 0; i + 1 < outlet.length; i++) {
@@ -202,7 +204,8 @@ export function createRelay(ctx: StageContext): StageInstance {
       gate = block({ x: -1.83, y: Y - 0.06, z: Z }, { x: 0.005, y: 0.035, z: 0.04 });
       cheek = block({ x: WAITING.x - 0.025, y: Y, z: Z + 0.021 }, { x: 0.085, y: 0.05, z: 0.004 });
       seatBack = block({ x: WAITING.x + 0.016, y: Y, z: Z }, { x: 0.004, y: 0.035, z: 0.04 });
-      stop = block({ x: WAITING.x - 0.02, y: Y, z: Z }, { x: 0.004, y: 0.035, z: 0.04 });
+      // The symmetric seat keeps the waiting marble within the far pendulum's reach.
+      stop = block({ x: WAITING.x - 0.016, y: Y, z: Z }, { x: 0.004, y: 0.035, z: 0.04 });
       dog = block({ x: WAITING.x + 0.02, y: Y - 0.06, z: Z }, { x: 0.005, y: 0.025, z: 0.04 });
       const dogPart = (hx: number, hy: number, hz: number, x: number, y: number, z: number): void => {
         w.createCollider(surface(r.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z)), dog);
@@ -315,7 +318,7 @@ export function createRelay(ctx: StageContext): StageInstance {
           farHits++;
           outletAge = 0;
           outletTarget = waiting;
-          move(stop, { x: WAITING.x - 0.02, y: Y - 0.06, z: Z });
+          move(stop, { x: WAITING.x - 0.016, y: Y - 0.06, z: Z });
           phase = "transfer";
           age = 0;
         }
@@ -334,7 +337,7 @@ export function createRelay(ctx: StageContext): StageInstance {
           relays++;
           phase = "return";
           age = 0;
-          move(stop, { x: WAITING.x - 0.02, y: Y, z: Z });
+          move(stop, { x: WAITING.x - 0.016, y: Y, z: Z });
         }
       } else {
         // Drop the empty cup below its new waiting marble, then return beneath the cradle.

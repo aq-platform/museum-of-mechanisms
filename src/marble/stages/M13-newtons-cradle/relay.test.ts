@@ -83,7 +83,8 @@ it("relays 54 arrivals in the pinned burst pattern by contact, within budget, wi
       }
       maximumOccupancy = Math.max(maximumOccupancy, marbles.filter((m) => m.body.isValid()).length);
     }
-    expect(passed.sort((a, b) => a - b), JSON.stringify({ metrics: relay.metrics!(), maximumOccupancy, remaining: marbles.filter((m) => m.body.isValid()).map((m) => [m.id, m.body.translation()]) })).toEqual(Array.from({ length: 54 }, (_, i) => i));
+    // Each arrival replaces the waiting marble, so predecessors must leave in arrival order.
+    expect(passed, JSON.stringify({ metrics: relay.metrics!(), maximumOccupancy, remaining: marbles.filter((m) => m.body.isValid()).map((m) => [m.id, m.body.translation()]) })).toEqual(Array.from({ length: 54 }, (_, i) => i));
     expect(relay.metrics!()).toMatchObject({ relays: 54, nearHits: 54, farHits: 54, waitingMarble: 54, phase: "ready" });
     expect(sounds).toHaveBeenCalledTimes(54);
     expect(sounds.mock.calls.every(([, patch]) => patch.preset === "clank")).toBe(true);
