@@ -178,6 +178,17 @@ export function fillerStage(id: string, ports?: { entry: Port; exit: Port }): St
   const { entry, exit } = ports ?? layoutPorts(index);
   const path = fillerPath(id, { entry, exit });
   const length = pathLength(path);
+  // The rail is fixed: keep its segment geometry out of the 120 Hz control loop.
+  const segments = path.slice(1).map((b, i) => {
+    const a = path[i] as Vec3Like;
+    const dir = new Vector3(b.x - a.x, b.y - a.y, b.z - a.z);
+    const length = dir.length();
+    const bounds = {
+      min: { x: Math.min(a.x, b.x) - TUBE, y: Math.min(a.y, b.y) - TUBE, z: Math.min(a.z, b.z) - TUBE },
+      max: { x: Math.max(a.x, b.x) + TUBE, y: Math.max(a.y, b.y) + TUBE, z: Math.max(a.z, b.z) + TUBE },
+    };
+    return { a, dir: dir.divideScalar(length), length, bounds };
+  });
 
   const magazineCount = id === "M30" ? 11 : id === "M13" ? 1 : 0;
   // M30's magazine sits at the low end of its path, inside its hold zone; M13's marble sits mid-path.
@@ -221,12 +232,9 @@ export function fillerStage(id: string, ports?: { entry: Port; exit: Port }): St
           const p = body.translation();
           if (!inBox(p, box)) continue;
           let best: { dir: Vector3; offset: Vector3; dist: number } | null = null;
-          for (let i = 0; i + 1 < path.length; i++) {
-            const a = path[i] as Vec3Like;
-            const b = path[i + 1] as Vec3Like;
-            const d = new Vector3(b.x - a.x, b.y - a.y, b.z - a.z);
-            const len = d.length();
-            d.divideScalar(len);
+          for (const { a, dir: d, length: len, bounds } of segments) {
+            // A segment outside this expanded box cannot be within the guide tube.
+            if (!inBox(p, bounds)) continue;
             const rel = new Vector3(p.x - a.x, p.y - a.y, p.z - a.z);
             const s = Math.min(len, Math.max(0, rel.dot(d)));
             const offset = rel.addScaledVector(d, -s);
