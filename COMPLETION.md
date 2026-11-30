@@ -1,5 +1,20 @@
 # Completion status
 
+This browser-screenshots repair covers **R08, R17 and R20**. It adds explicit
+day/night state to the lighting button, requires both captures, runs Firefox
+with a display, and shards all three browser suites while retaining the
+required aggregate check on pull requests and main. The root cause of the
+remaining Firefox failure was two WebGL warnings that Firefox logs and the R20
+console assertion rejects: lazy initialisation of the cube render targets that
+three.js's PMREM generator reads before writing (`core/environment.ts` now
+clears them first), and the PCF shadow map's linearly filtered depth comparison
+(`BasicShadowMap` is used instead).
+
+Evidence: with Firefox 1572 under Xvfb and software GL, the full Firefox suite
+(`playwright test --project=firefox`, 75 cases) passed. `npm run build` and
+`npm test` (115 files, 885 tests) passed. Chromium and WebKit were not run
+here, and the pull request and main results are unverified.
+
 This update covers the assigned stage and follow tour work, **T42–T72**,
 including the T41 handoff needed to synchronize M01. The earlier exhibit and
 cross-cutting statuses below are retained without a new full-museum audit.
