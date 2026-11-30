@@ -40,8 +40,7 @@ release pins accordingly. The tests then verify the actual entry-port arrivals a
 spacing the pin releases. Five rounds of eleven marbles with fixed seed 5 (and Reset all between rounds) make 55 passes.
 They assert no lost or stuck marbles, legal port speeds, the layout's transit limit, at least 2 m of measured rise per marble,
 and CCD still enabled on every marble. They also enforce the 30 s wall-time limit for the 55-pass test.
-`tests/circuit.test.ts` checks integration with the other real stages and the current fillers for five simulated minutes.
-The local `circuit.test.ts` also runs M25 with fillers for every other stage for five simulated minutes at seed 1. It
+The local `circuit.test.ts` runs M25 with fillers for every other stage for five simulated minutes at seed 1. It
 checks that all twelve marbles circulate, every stage remains operating, none is lost or stuck, and M25's entry and exit
-speeds meet the port standard. This separates M25's handoffs from the behavior of other built mechanisms; the shared
-circuit test continues to check every port in the machine.
+speeds meet the port standard. This checks M25's handoffs independently of other built mechanisms. Full-circuit conservation is deferred under
+owner decision #93; it is not an M25 delivery gate.
