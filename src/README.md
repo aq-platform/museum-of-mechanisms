@@ -20,6 +20,7 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
 | `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`, `display.ts` adds the quality selector, fps counter and screenshot, `interface.ts` (Inspect, minimap, directory board). Later tickets add the rest. |
 | `interface/` | Inspect camera and controls, the minimap, the directory board and the walk-to helper: see "Inspect, minimap and directory" below. |
+| `ui/` | The menu, passport, About panel and help overlay (DOM, no renderer): see "The menu" below. |
 | `strings/` | `ui.ts` and one file per item. |
 | `lib/parts/` | Shared parts: involute gears, rods and pins, springs, chains, the live plot. |
 
@@ -52,7 +53,7 @@ After the last `init`, `view.start()` draws the first frame, the loading screen 
 | --- | --- |
 | `params` | Parsed URL parameters. |
 | `quality` | `QualityControl`: `level`, `settings` (`shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`), `set(level)`, `changes`. Starts at `?quality=`; low has no shadows (R15). See Quality below. |
-| `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `tour`, `marble`, `loading`, `visitor` | Described below. |
+| `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `daynight`, `tour`, `marble`, `loading`, `visitor` | Described below. |
 | `scene`, `camera` | The shared `THREE.Scene` and the 60° vertical FOV `PerspectiveCamera`, placed at `VISITOR_START`. |
 | `frames` | `Emitter<{dt, frame}>`, emitted once per rendered frame after the simulation steps and before drawing. Camera control and per-frame UI hook in here. |
 | `resetAll()` | R22. Same as `sim.resetAll()`. |
@@ -293,6 +294,26 @@ the whole mezzanine (tested).
 and a short press without a drag walks to the floor point under the pointer. The nearest mesh under the pointer must be a
 floor (`userData.walkable`); a click on a wall, an exhibit or glass does nothing. Any WASD key press ends a walk.
 
+## The menu (`ui/`, `systems/menu.ts`) (R11, R12, R13, R14, R15, R21, R22, R28)
+
+`systems/menu.ts` (order -5, after the building) builds the `Menu` in the `menu` UI layer: a **Menu** button (top right) opens a
+panel with toggles for units (`rt.units`), language (`rt.strings`), quality, sound (`rt.audio.setMuted`), day/night
+(`rt.daynight`, which the building system attaches its `Lighting` to) and a time scale slider 0.25–4× in steps of 0.25
+(`rt.sim.setTimeScale`), a **Reset all** button (`rt.resetAll`) and buttons for the three dialogs. An open menu follows changes made
+elsewhere (`window.__museum.setTimeScale`, a second day/night button). Quality switches the live `rt.quality` control, updating renderer settings and the light rig without reloading.
+The selector also follows quality changes made by other controls.
+
+* **Passport** (`ui/passport.ts`): a `Passport` stamps an exhibit or stage when Inspect starts on it (`trackInspections`, which
+  also stamps the item a page loads into) and saves the list to `localStorage` under `museum-of-mechanisms.passport`. Blocked or
+  damaged storage reads as empty. The dialog lists all 70 items and has a **Clear passport** button.
+* **About** (`ui/dialogs.ts`): all 70 items with the `summary` string of each item's strings file; summaries for items without their own strings file come from `ui.ts`.
+* **Help**: `?` (bound with `shortcuts.bind`) and the Help button open a table of `rt.shortcuts.list()`, so a key registered later appears by itself.
+* **Keyboard**: every control is a native `button`, `select` or `input`, with a `:focus-visible` ring. A dialog moves focus
+  to its Close button, keeps Tab inside, and returns focus when it closes. Escape closes the dialog, then the menu. The shortcut
+  registry leaves Space and Enter alone on a focused button, so pressing a button never also pauses the tour.
+* **Tour button slot**: `menuSlot(rt.ui, "tour")` returns the container in the panel where the tour system adds its "Guided
+  tour" button. It throws before the menu exists, so that system must start after the menu (order above -5).
+
 ## Inspect, minimap and directory (`interface/`, `systems/interface.ts`)
 
 Covers the visitor's way around: Inspect, R09 (minimap), R10 (directory board) and the list of the 70 items that R12 and R28
@@ -363,7 +384,9 @@ Co-located `*.test.ts` in `src/` and anything in `tests/**/*.test.ts` run under 
 ## Quality, loading screen, resize, screenshot and fps (R15, R18, R19, R24)
 
 * **Quality (`core/quality.ts`).** `rt.quality.set("low" | "medium" | "high")` switches while running. Low turns shadows off:
-  `renderer.shadowMap.enabled` and the light rig's shadow casters (`lights.applyQuality`); medium and high use 1024 and 2048 shadow maps.
+  `renderer.shadowMap.enabled` and the light rig's shadow casters (`lights.applyQuality`); medium and high use 1024 and 2048 shadow maps
+  (`BasicShadowMap`: a depth comparison, never filtered, so Firefox logs no warning; R20). The reflection environment is built by
+  `core/environment.ts`, which clears its cube targets first so that Firefox logs no lazy-initialisation warnings (R20).
   Switching rebuilds materials once; it adds and removes no light. The pixel-ratio cap follows the level (1, 1.5, 2). `antialias` is
   fixed when the renderer is created, so it follows the level at load only. `systems/display.ts` adds a labelled quality `<select>`
   in the `display` UI layer.
