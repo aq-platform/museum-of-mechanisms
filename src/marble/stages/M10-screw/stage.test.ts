@@ -14,7 +14,7 @@ import { fillerStrings } from "../../../../tests/fixtures/filler";
 import * as strings from "../../../strings/M10";
 import { stage } from "./index";
 
-it("M10 passes 50 queued arrivals within its budget using only screw contact", async () => {
+it("M10 passes 50 queued arrivals within its budget using only screw and discharge-roller contact", async () => {
   const started = performance.now();
   const rapier = await loadRapier();
   const rt = createRuntime({ search: "?seed=10", stringModules: { ...fillerStrings(), "../strings/M10.ts": strings }, uiRoot: document.createElement("div") });
@@ -22,7 +22,7 @@ it("M10 passes 50 queued arrivals within its budget using only screw contact", a
   world.timestep = 1 / 120;
   world.integrationParameters.lengthUnit = WORLD.lengthUnit;
   world.integrationParameters.normalizedPredictionDistance = WORLD.predictionDistance;
-  const active: { body: RAPIER.RigidBody; id: number; entered: number }[] = [];
+  const active: { body: RAPIER.RigidBody; id: number; entered: number; peakHeight: number }[] = [];
   const instance = stage.create({ rapier, rt, id: "M10", root: new Group(), rng: rt.rng.stream("M10"), marbles: () => active, passCount: () => 0, laps: () => 0 });
   instance.build(world);
   addRail(rapier, world, [stage.exit.position, { x: 1, y: 6.6, z: 1.875 }]);
@@ -37,14 +37,16 @@ it("M10 passes 50 queued arrivals within its budget using only screw contact", a
         const body = createMarbleBody(rapier, world, stage.entry.position);
         const speed = [PORT_SPEED.min, PORT_SPEED.max, 0.55][created % 3];
         body.setLinvel({ x: 0, y: 0, z: speed }, true);
-        active.push({ body, id: created++, entered: time });
+        active.push({ body, id: created++, entered: time, peakHeight: stage.entry.position.y });
       }
       instance.step(1 / 120);
       world.step();
       for (let i = active.length - 1; i >= 0; i--) {
         const marble = active[i];
         const p = marble.body.translation();
+        marble.peakHeight = Math.max(marble.peakHeight, p.y);
         if (p.x < stage.exit.position.x) {
+          expect(marble.peakHeight - stage.entry.position.y, `marble ${marble.id} rise`).toBeGreaterThanOrEqual(1.5);
           const speed = marble.body.linvel();
           expect(p.y, `marble ${marble.id} exit height`).toBeCloseTo(6.6, 1);
           expect(Math.abs(p.z - 1.875)).toBeLessThan(0.04);
@@ -101,7 +103,7 @@ it("M10 conforms to R01, R07, R14, R16, R17 and the bilingual summary contract",
     instance.build(world);
     instance.sync?.();
     let rotor: RAPIER.RigidBody | undefined;
-    world.forEachRigidBody(body => { if (body.isKinematic()) rotor = body; });
+    world.forEachRigidBody(body => { if (body.isKinematic() && body.numColliders() === 2) rotor = body; });
     expect(rotor).toBeDefined();
     const initialPosition = { ...rotor!.translation() };
     const initialRotation = { ...rotor!.rotation() };

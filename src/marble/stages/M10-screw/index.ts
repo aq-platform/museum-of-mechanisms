@@ -68,7 +68,7 @@ export const stage: StageDefinition = {
       inlet.push({ x: 2.775 + 0.15 * Math.cos(a), y: 5.095 - 0.015 * i / 6, z: 1.7 + 0.175 * Math.sin(a) });
     }
     inlet.push({ x: 2.65, y: 5.03, z: 1.875 });
-    const outlet: Vec3Like[] = [{ x: 2.58, y: 6.64, z: 1.875 }, { x: 2.4, y: 6.6, z: 1.875 }, layout.exit.position];
+    const outlet: Vec3Like[] = [{ x: 2.60, y: 6.68, z: 1.875 }, { x: 1.7, y: 6.6, z: 1.875 }, layout.exit.position];
     for (const path of [inlet, outlet]) ctx.root.add(railMesh(path, ctx.rt.materials.get("steel")));
     const guides: { position: Vector3; rotation: Quaternion; half: Vector3 }[] = [];
     for (const path of [inlet, outlet]) {
@@ -88,22 +88,17 @@ export const stage: StageDefinition = {
     const box = (x: number, y: number, z: number, hx: number, hy: number, hz: number): void => {
       guides.push({ position: new Vector3(x, y, z), rotation: new Quaternion(), half: new Vector3(hx, hy, hz) });
     };
-    // The loading opening is below the right-hand guide. The left guide ends at the discharge rail.
-    box(2.575, 5.725, 1.875, 0.05, 0.775, 0.10);
-    box(2.617, 6.5675, 1.875, 0.008, 0.0675, 0.10);
+    // A 28 mm clear channel keeps each 25 mm marble from orbiting the shaft.
+    // Keep the left wall continuous up to discharge: a joint here can eject a marble below the rails.
+    // The loading opening is below the right-hand guide.
+    box(2.586, 5.8075, 1.875, 0.05, 0.8575, 0.10);
     box(2.69, 5.0, 1.875, 0.073, 0.008, 0.04);
-    box(2.725, 5.97, 1.875, 0.05, 0.83, 0.10);
-    box(2.65, 5.875, 1.80, 0.10, 0.925, 0.05);
-    box(2.65, 5.875, 1.95, 0.10, 0.925, 0.05);
+    box(2.714, 5.97, 1.875, 0.05, 0.83, 0.10);
+    box(2.65, 5.875, 1.811, 0.10, 0.925, 0.05);
+    box(2.65, 5.875, 1.939, 0.10, 0.925, 0.05);
     box(2.14, 6.76, 1.875, 0.64, 0.03, 0.1);
     box(2.025, 6.6, 1.8, 0.525, 0.2, 0.05);
     box(2.025, 6.6, 1.95, 0.525, 0.2, 0.05);
-    box(1.95, 6.5765, 1.875, 0.45, 0.01, 0.025);
-    guides.push({
-      position: new Vector3(2.5, 6.598, 1.875),
-      rotation: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.atan(0.225)),
-      half: new Vector3(Math.hypot(0.2, 0.045) / 2, 0.01, 0.025),
-    });
     for (const g of guides) {
       const mesh = new Mesh(new BoxGeometry(g.half.x * 2, g.half.y * 2, g.half.z * 2), ctx.rt.materials.get("glass"));
       mesh.position.copy(g.position);
@@ -111,6 +106,18 @@ export const stage: StageDefinition = {
       mesh.castShadow = true;
       ctx.root.add(mesh);
     }
+    // Opposed driven rollers absorb discharge kicks and feed the standard port by friction.
+    const rollerRadius = 0.04;
+    const rollerOrientation = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
+    const rollers = [-1, 1].map(sign => {
+      const mesh = new Mesh(new CylinderGeometry(rollerRadius, rollerRadius, 0.07, 24), ctx.rt.materials.get("steel"));
+      mesh.position.set(1.65, 6.6 + sign * 0.052, 1.875);
+      mesh.quaternion.copy(rollerOrientation);
+      mesh.castShadow = true;
+      ctx.root.add(mesh);
+      return { mesh, sign, body: undefined as RAPIER.RigidBody | undefined };
+    });
+    let rollerAngle = 0;
     let body: RAPIER.RigidBody;
     let angle = 0;
     let turns = 0;
@@ -125,14 +132,23 @@ export const stage: StageDefinition = {
         world.createCollider(ctx.rapier.ColliderDesc.cylinder(HEIGHT / 2, 0.012).setTranslation(0, HEIGHT / 2, 0)
           .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), body);
         body.setRotation(ORIENTATION, true);
-        body.setAdditionalSolverIterations(8);
+        body.setAdditionalSolverIterations(2);
+        for (const roller of rollers) {
+          const p = roller.mesh.position;
+          roller.body = world.createRigidBody(ctx.rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y, p.z));
+          world.createCollider(ctx.rapier.ColliderDesc.cylinder(0.035, rollerRadius).setRotation(rollerOrientation)
+            .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), roller.body);
+        }
         const fixed = world.createRigidBody(ctx.rapier.RigidBodyDesc.fixed());
         for (const g of guides) world.createCollider(ctx.rapier.ColliderDesc.cuboid(g.half.x, g.half.y, g.half.z)
           .setTranslation(g.position.x, g.position.y, g.position.z).setRotation(g.rotation)
           .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), fixed);
       },
-      reset() { angle = 0; turns = 0; },
+      reset() { angle = 0; turns = 0; rollerAngle = 0; },
       step(dt) {
+        rollerAngle = (rollerAngle + 0.7 / rollerRadius * dt) % (4 * Math.PI);
+        for (const roller of rollers) roller.body!.setNextKinematicRotation(
+          new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -roller.sign * rollerAngle));
         const previous = Math.floor(turns);
         turns += OMEGA * dt / (2 * Math.PI);
         // A full quaternion cycle is two revolutions; keep the collider and mesh poses identical.
@@ -140,7 +156,10 @@ export const stage: StageDefinition = {
         body.setNextKinematicRotation(ORIENTATION.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), angle)));
         if (Math.floor(turns) !== previous) ctx.rt.audio.impulse(AXIS, { preset: "tick", pitch: 0.7, gain: 0.12 });
       },
-      sync() { screw.quaternion.copy(ORIENTATION).multiply(new Quaternion(0, Math.sin(angle / 2), 0, Math.cos(angle / 2))); },
+      sync() {
+        screw.quaternion.copy(ORIENTATION).multiply(new Quaternion(0, Math.sin(angle / 2), 0, Math.cos(angle / 2)));
+        for (const roller of rollers) roller.mesh.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), -roller.sign * rollerAngle).multiply(rollerOrientation);
+      },
       metrics() { return { liftHeight: 1.5, angularSpeed: OMEGA, revolutions: turns }; },
     };
   },
