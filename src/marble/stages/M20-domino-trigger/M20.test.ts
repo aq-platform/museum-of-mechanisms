@@ -32,7 +32,7 @@ afterEach(() => {
 const stringModules = (): Record<string, unknown> => ({ ...fillerStrings(["M26", "M30"]), "../strings/M20.ts": strings });
 
 async function build(feed: Feed, backend?: NullBackend): Promise<Headless> {
-  return createHeadlessMachine({ stages: rig(stage, feed), strings: stringModules(), ...(backend === undefined ? {} : { audioBackend: backend }) });
+  return createHeadlessMachine({ search: "?seed=42", stages: rig(stage, feed), strings: stringModules(), ...(backend === undefined ? {} : { audioBackend: backend }) });
 }
 
 interface Round {
@@ -135,10 +135,10 @@ describe("M20 Domino trigger: the stage", () => {
 
   it("passes at least 50 marbles in the worst arrival pattern of the layout, losing and jamming none, within its time budget", { timeout: 30_000 }, async () => {
     expect(layout.arrival).toMatchObject({ pattern: "single", group: 1 });
+    const started = performance.now();
     const h = await build(WORST);
     let total = 0;
     const transits: number[] = [];
-    const started = performance.now();
     for (let round = 0; round < 5; round++) {
       if (round > 0) h.rt.sim.resetAll();
       const r = runRound(h);
@@ -151,8 +151,9 @@ describe("M20 Domino trigger: the stage", () => {
         expect(v).toBeGreaterThanOrEqual(PORT_SPEED.min);
         expect(v).toBeLessThanOrEqual(PORT_SPEED.max);
       }
-      // Each marble gets a gate opened by the fallen row: every dominoes lay down when the hold gate began to open.
-      expect(r.downAtRelease.length, `round ${round} releases`).toBeGreaterThan(0);
+      // Every marble needs its own completed row, and every transit must be timed.
+      expect(r.downAtRelease.length, `round ${round} releases`).toBe(MARBLES);
+      expect(r.transits.length, `round ${round} timed transits`).toBe(MARBLES);
       for (const d of r.downAtRelease) expect(d).toBe(DOMINO.count);
       total += r.passes;
       transits.push(...r.transits);
