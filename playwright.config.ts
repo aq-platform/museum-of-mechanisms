@@ -6,7 +6,8 @@ export default defineConfig({
   testDir: "tests/browser",
   testMatch: "**/*.spec.ts",
   timeout: 10 * 60 * 1000,
-  fullyParallel: false,
+  // Distribute individual targets across CI shards even though each shard uses one worker.
+  fullyParallel: true,
   workers: 1,
   // A broken build fails every test the same way: stop early instead of holding a runner for every case.
   maxFailures: 10,
@@ -26,7 +27,8 @@ export default defineConfig({
         launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] },
       },
     },
-    { name: "firefox", use: { browserName: "firefox" } },
+    // Firefox needs a display for WebGL2; CI supplies it with Xvfb.
+    { name: "firefox", use: { browserName: "firefox", headless: false } },
     { name: "webkit", use: { browserName: "webkit" } },
   ],
 });

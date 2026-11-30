@@ -1,6 +1,6 @@
-import { ACESFilmicToneMapping, Frustum, Matrix4, PCFShadowMap, PMREMGenerator, SRGBColorSpace, WebGLRenderer } from "three";
+import { ACESFilmicToneMapping, BasicShadowMap, Frustum, Matrix4, SRGBColorSpace, WebGLRenderer } from "three";
 import type { Material } from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { createEnvironment } from "./environment";
 import { MAX_FRAME_SECONDS } from "./sim";
 import { Viewport } from "./viewport";
 import type { Runtime } from "./runtime";
@@ -21,14 +21,12 @@ export function createView(rt: Runtime, parent: HTMLElement): View {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = rt.quality.settings.shadows;
-  renderer.shadowMap.type = PCFShadowMap;
+  // Percentage-closer filtering asks for linear filtering of depth comparisons, which Firefox warns is implementation-defined (R20).
+  renderer.shadowMap.type = BasicShadowMap;
   parent.appendChild(renderer.domElement);
 
-  // A procedural room gives metal and glass something to reflect. No image is loaded.
-  const pmrem = new PMREMGenerator(renderer);
-  rt.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  rt.scene.environment = createEnvironment(renderer);
   rt.scene.environmentIntensity = 0.35;
-  pmrem.dispose();
 
   const viewport = new Viewport(window, rt.quality.settings.maxPixelRatio);
   const resize = (): void => {

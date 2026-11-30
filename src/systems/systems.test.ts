@@ -42,13 +42,17 @@ describe("systems/building.ts and systems/player.ts", () => {
   it("adds a keyboard-reachable day and night button that switches the lighting", async () => {
     const ctx = await boot();
     const button = ctx.ui.layer("daynight").element.querySelector("button") as HTMLButtonElement;
+    expect(button.dataset.action).toBe("toggle-daynight");
+    expect(button.dataset.night).toBe("false");
     expect(button.textContent).toBe("Day");
     expect(button.getAttribute("aria-label")).toContain("Day");
     button.click();
+    expect(button.dataset.night).toBe("true");
     expect(button.textContent).toBe("Night");
     ctx.strings.setLang("es");
     expect(button.textContent).toBe("Noche");
     button.click();
+    expect(button.dataset.night).toBe("false");
     expect(button.textContent).toBe("Día");
   });
 
