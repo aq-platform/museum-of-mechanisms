@@ -8,6 +8,7 @@ import { FIXED_DT } from "../../../core/sim";
 import { loadRapier } from "../../rapier";
 import { createMarbleBody } from "../../marble-body";
 import { stageLayout } from "../../layout";
+import { MARBLE } from "../../constants";
 import { inBox } from "../../tracker";
 import type { MarbleHandle, StageInstance } from "../../types";
 import * as strings from "../../../strings/M15";
@@ -33,7 +34,7 @@ async function isolated() {
   return { ...h, marbles, audio, instance, rapier };
 }
 
-it("walks 50 fixed-seed arrivals up one metre within the pinned budget", async () => {
+it.each([false, true])("walks 50 fixed-seed arrivals up one metre within the pinned budget (rolling: %s)", async (rolling) => {
   const started = performance.now();
   const h = await isolated();
   const { marbles, instance } = h;
@@ -49,6 +50,7 @@ it("walks 50 fixed-seed arrivals up one metre within the pinned budget", async (
         const body = createMarbleBody(h.rapier, world, stage.entry.position);
         const speed = sent < 3 ? [0.3, 0.55, 0.8][sent]! : arrivals.range(0.3, 0.8);
         body.setLinvel({ x: 0, y: 0, z: -speed }, true);
+        if (rolling) body.setAngvel({ x: -speed / MARBLE.radius, y: 0, z: 0 }, true);
         marbles.push({ id: sent++, body, entered: time, steps: new Set() });
       }
       h.rt.sim.stepN(1);

@@ -42,6 +42,13 @@ export const stage: StageDefinition = {
   sound: { pass: { preset: "clank", pitch: 1.55, gain: 0.45 } },
   create(ctx) {
     const { rapier, rt, root } = ctx;
+    // Different permitted entry speeds can bring the next marble to the foot
+    // before the first plate has returned. Hold it on the inlet rail until then.
+    const inletGate = new Mesh(new BoxGeometry(0.006, 0.05, 0.07), rt.materials.get("steel"));
+    inletGate.position.set(-2.6, 4.70, Z);
+    inletGate.castShadow = true;
+    root.add(inletGate);
+    let inletBody: RAPIER.RigidBody;
     root.add(railMesh(entryPath, rt.materials.get("steel")), railMesh(exitPath, rt.materials.get("steel")));
     const guardPaths = [entryPath, [{ x: -2.94, y: 5.81, z: Z }, ...exitPath]];
     const guards = guardPaths.flatMap((path) =>
@@ -101,6 +108,7 @@ export const stage: StageDefinition = {
       ];
     };
     const sync = (): void => {
+      if (inletBody) inletGate.position.copy(inletBody.translation());
       for (const p of plates) {
         [p.tray, p.gate, p.pusher, ...p.guides.map((g) => g.mesh)].forEach((mesh, i) => {
           const body = p.bodies[i];
@@ -112,6 +120,9 @@ export const stage: StageDefinition = {
     sync();
     return {
       build(world) {
+        inletBody = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(-2.6, 4.70, Z));
+        world.createCollider(rapier.ColliderDesc.cuboid(0.003, 0.025, 0.035)
+          .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), inletBody);
         addRail(rapier, world, entryPath);
         addRail(rapier, world, exitPath);
         for (const g of guards) {
@@ -152,6 +163,7 @@ export const stage: StageDefinition = {
           }
           pose(p).forEach((at, i) => p.bodies[i]!.setNextKinematicTranslation(at));
         }
+        inletBody.setNextKinematicTranslation({ x: -2.6, y: plates[0]!.elapsed < 0 ? 4.70 : 4.79, z: Z });
       },
       sync,
       metrics: () => ({ rise: plan.exit.position.y - plan.entry.position.y, activePlates: plates.filter((p) => p.elapsed >= 0).length }),
