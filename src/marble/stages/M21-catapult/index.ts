@@ -44,7 +44,7 @@ const THROW_SPEED = 5;
 const SPRING_RATE = (THROW_SPEED / ARM_LENGTH / SWEEP) ** 2;
 /** After the throw the arm rests against its stop for this long, then a crank winds it back at this rate (s, rad/s). */
 const HOLD_TIME = 0.35;
-const WIND_RATE = 1.4;
+const WIND_RATE = 1.3;
 /** The cup is solid again this long after the throw, when the marble is a metre away (s). */
 const CUP_CLEAR = 0.15;
 /** The gate opens for a marble that has lain against it, slower than `GATE_SPEED`, for `GATE_DWELL` seconds; it moves in `GATE_TRAVEL` seconds. */
