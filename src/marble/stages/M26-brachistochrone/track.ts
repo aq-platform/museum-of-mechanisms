@@ -53,11 +53,12 @@ const BRAKE = {
   /** On the feed and the run-out marbles are slowed to port speed. */
   run: { speed: 0.5, rate: 30 },
   /**
-   * After the finish the cycloid's marble is let go at the top of the port range and the straight lane's at the bottom,
-   * so that the winner pulls ahead before the lanes merge.
+   * After the finish the cycloid's marble is let go at the top of the port range and the straight lane's near the bottom
+   * (rails and the run-out cost a marble about 0.05 m/s, so it still leaves above 0.3), so that the winner pulls ahead
+   * before the lanes merge: the pair leaves about 0.7 s apart, which the switchyard downstream needs to take them one by one.
    */
   fast: { speed: 0.8, rate: 30 },
-  slow: { speed: 0.5, rate: 30 },
+  slow: { speed: 0.39, rate: 30 },
   /** On the lips marbles are slowed to a crawl so that the stop plates need not catch a falling marble. */
   lip: { speed: 0.2, rate: 120 },
 } as const;
