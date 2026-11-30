@@ -44,7 +44,14 @@ it("M21 conforms to bilingual placards, sound, shadows and textured materials (R
   }
 });
 
-it.each([PORT_SPEED.min, 0.55, PORT_SPEED.max])("throws 52 distinct marbles at %s m/s from the cup into the upper net at the worst arrival spacing within 30 s", async (speed) => {
+it.each([
+  { speed: PORT_SPEED.min, lateral: 0, vertical: 0 },
+  { speed: 0.55, lateral: 0, vertical: 0 },
+  { speed: PORT_SPEED.max, lateral: 0, vertical: 0 },
+  // M20's physical handoff includes residual sideways roll and a small bounce.
+  { speed: 0.7, lateral: 0.17, vertical: 0.1 },
+  { speed: 0.7, lateral: -0.17, vertical: 0.1 },
+])("throws 52 distinct marbles with entry $speed m/s, lateral $lateral and vertical $vertical through the upper net within 30 s", async ({ speed, lateral, vertical }) => {
   const started = performance.now();
   const layout = stageLayout("M21");
   expect(layout.arrival).toEqual({ pattern: "single", group: 1, spread: 0, spacing: 2 });
@@ -75,8 +82,8 @@ it.each([PORT_SPEED.min, 0.55, PORT_SPEED.max])("throws 52 distinct marbles at %
       if (emitted < 52 && time >= emitted * layout.arrival.spacing) {
         const body = createMarbleBody(rapier, world, stage.entry.position);
         const heading = stage.entry.heading;
-        body.setLinvel({ x: speed * Math.cos(heading), y: 0, z: speed * Math.sin(heading) }, true);
-        body.setAngvel({ x: speed / 0.0102 * Math.sin(heading), y: 0, z: -speed / 0.0102 * Math.cos(heading) }, true);
+        body.setLinvel({ x: speed * Math.cos(heading) + lateral, y: vertical, z: speed * Math.sin(heading) }, true);
+        body.setAngvel({ x: speed / 0.0102 * Math.sin(heading), y: 0, z: -(speed * Math.cos(heading) + lateral) / 0.0102 }, true);
         active.push({ id: emitted++, body, start: time, cup: false, flight: false, net: false,
           tracker: new Tracker([{ ...stage, holdZones: [] }], [stage.entry.position]) });
       }

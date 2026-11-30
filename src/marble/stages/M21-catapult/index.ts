@@ -115,19 +115,8 @@ function netSolids(): Solid[] {
   );
   const xT = EXIT.x;
   const net = 0.22;
-  // Two low fences along the first slope of the exit rail keep a marble that is still rolling sideways between the rods until it settles.
-  const fences = EXIT_RAIL.slice(0, -1).flatMap((start, k): Solid[] => {
-    const bend = EXIT_RAIL[k + 1] as Vec3Like;
-    if (bend.z < FENCE_END_Z - 1e-9) return [];
-    const along = new Vector3(bend.x - start.x, bend.y - start.y, bend.z - start.z);
-    const fenceLength = along.length();
-    const fenceTilt = new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), along.normalize());
-    return [-1, 1].map((side) => solid(
-      new Vector3(xT + side * (FENCE_GAP + FENCE_HALF_THICKNESS), (start.y + bend.y) / 2 + 0.005, (start.z + bend.z) / 2),
-      new Vector3(FENCE_HALF_THICKNESS, 0.018, fenceLength / 2),
-      fenceTilt,
-    ));
-  });
+  // Low guides keep a landing marble between the rods until it settles onto the exit rail.
+  const fences = railFences(EXIT_RAIL.filter((p) => p.z >= FENCE_END_Z - 1e-9), FENCE_GAP);
   return [
     floor,
     wall(NET.west, NET.south, NET.west, NET.funnelStart),
@@ -137,6 +126,21 @@ function netSolids(): Solid[] {
     wall(NET.east, NET.funnelStart, xT + NET.throat, NET.gateZ),
     ...fences,
   ];
+}
+
+/** Open-topped rail guides catch lateral drift without changing a marble's position or velocity. */
+function railFences(path: readonly Vec3Like[], gap: number): Solid[] {
+  return path.slice(0, -1).flatMap((start, k) => {
+    const end = path[k + 1]!;
+    const along = new Vector3(end.x - start.x, end.y - start.y, end.z - start.z);
+    const length = along.length();
+    const tilt = new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), along.normalize());
+    return [-1, 1].map((side) => solid(
+      new Vector3(start.x + side * (gap + FENCE_HALF_THICKNESS), (start.y + end.y) / 2 + 0.005, (start.z + end.z) / 2),
+      new Vector3(FENCE_HALF_THICKNESS, 0.018, length / 2),
+      tilt,
+    ));
+  });
 }
 
 /** The pieces of the throwing arm, in the frame of its pivot with the arm cocked. */
@@ -178,7 +182,8 @@ export const stage: StageDefinition = {
     const brass = rt.materials.get("brass");
     const wood = rt.materials.get("wood");
 
-    const fixed = netSolids();
+    // M20 can hand over a rolling marble with sideways velocity. Keep it on the inlet until it drops into the cup.
+    const fixed = [...netSolids(), ...railFences(ENTRY_RAIL, FENCE_GAP)];
     const arm = armSolids();
     const gateCentre = new Vector3(EXIT.x, NET.floorY + 0.005, NET.gateZ);
     const gateSolid = solid(new Vector3(), new Vector3(GATE.halfWidth, GATE.halfHeight, GATE.halfDepth));
