@@ -32,7 +32,9 @@ describe("itemRows: the registry-driven listing", () => {
     expect(rows.filter((r) => r.kind === "stage")).toHaveLength(STAGES.length);
     expect(rows.every((r) => r.status === "notOperating")).toBe(true);
     // A stage with no strings file has no summary and shows its catalog name.
-    expect(itemRow(rt, "M02")).toMatchObject({ name: (STAGES[1] as (typeof STAGES)[number]).name, summary: null });
+    const bare = STAGES.find((stage) => !(`../strings/${stage.id}.ts` in stringModules));
+    expect(bare).toBeDefined();
+    expect(itemRow(rt, bare!.id)).toMatchObject({ name: bare!.name, summary: null });
   });
 
   it("shows an item as running when it is registered, paused when paused, not operating when it throws", () => {
