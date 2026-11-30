@@ -3,22 +3,33 @@ import { Vector3 } from "three";
 import { STAGES } from "../../src/catalog";
 import * as ui from "../../src/strings/ui";
 import { GRAVITY, MARBLE, MARBLE_MASS } from "../../src/marble/constants";
+import { STAGE_LAYOUT } from "../../src/marble/layout";
 import { addRail, railMesh } from "../../src/marble/rail";
 import { inBox } from "../../src/marble/tracker";
 import type { Box3, Port, StageDefinition, StageInstance, Vec3Like } from "../../src/marble/types";
 
 /**
- * A stand-in for any unbuilt marble machine stage. It is a standard rail from its entry port to its exit port, with a
- * cruise controller that holds marbles on it at a steady speed (a stand-in for the real stage's own drive), so any run of
- * fillers closes into a loop. M30 holds eleven marbles behind pins and releases them about 5 s apart; M13 holds one.
- * Test code only: it is never part of the museum.
+ * A stand-in for any unbuilt marble machine stage. It is a standard rail from its entry port to its exit port, laid on the
+ * stage's own ports and volumes from `layout.ts` so that it can sit next to any real stage, with a cruise controller that
+ * holds marbles on it at a steady speed and keeps them on the rail line (a stand-in for the real stage's own drive and
+ * guides), so any run of fillers closes into a loop. M30 holds eleven marbles behind pins and releases them about 5 s
+ * apart; M13 holds one. Test code only: it is never part of the museum.
  */
 
-export const RING = { radius: 4, y: 2, stageSpan: (2 * Math.PI) / 30 } as const;
 export const CRUISE_SPEED = 0.55;
 const CRUISE_GAIN = 6;
 const CRUISE_MAX_ACCEL = 1.5;
-const SAMPLES = 12;
+/** The guide pulls a marble back to the rail line like a spring (1/s²) with critical damping (1/s), up to a limit (m/s²). */
+const GUIDE_STIFFNESS = 400;
+const GUIDE_DAMPING = 2 * Math.sqrt(GUIDE_STIFFNESS);
+const GUIDE_MAX_ACCEL = 30;
+/** The rail is a polyline: a new segment starts when the curve has turned this far (radians) or run this far (m). */
+const TURN = (8 * Math.PI) / 180;
+const MAX_SEGMENT = 0.4;
+const DENSE = 200;
+const MIN_REACH = 0.2;
+/** Steep stages stretch the curve's tangents by this much of their height change, so that the rail bends gently. */
+const RISE_REACH = 0.6;
 const TUBE = 0.05;
 const MARGIN = 0.1;
 const PIN_RETRACT = 0.05;
@@ -26,36 +37,85 @@ const MAGAZINE_SPACING = 0.06;
 const MAGAZINE_FIRST_RELEASE = 0.5;
 const MAGAZINE_INTERVAL = 5;
 
-const at = (theta: number): Vec3Like => ({ x: RING.radius * Math.cos(theta), y: RING.y, z: RING.radius * Math.sin(theta) });
-
-/** The default ports of stage `index` (0 for M01): an arc of a flat ring around the machine's axis. */
-export function ringPorts(index: number): { entry: Port; exit: Port } {
-  const a = index * RING.stageSpan;
-  const b = (index + 1) * RING.stageSpan;
-  return {
-    entry: { position: at(a), heading: a + Math.PI / 2 },
-    exit: { position: at(b), heading: b + Math.PI / 2 },
-  };
+/** How a filler's rail leaves its entry and joins its exit when the plain curve between the ports does not fit. */
+interface Shape {
+  /** A straight run along the entry heading before the curve (m). */
+  readonly lead?: number;
+  /** The length of the curve's end tangents (m); the horizontal distance between the ports by default. */
+  readonly reach?: number;
+  /** Points the curve passes through in order, each with the direction and size of its tangent. */
+  readonly via?: readonly { readonly at: Vec3Like; readonly tangent: Vec3Like }[];
 }
 
-/** A smooth path between two ports: horizontal at both ends, a cubic Hermite curve between. */
-export function bridge(entry: Port, exit: Port): Vec3Like[] {
-  const p0 = new Vector3(entry.position.x, entry.position.y, entry.position.z);
+/**
+ * Stages whose ports are too close together for their height difference, or too near the edge of the stage's volumes,
+ * for the plain curve to stay inside them. M01 is the lift: its rail climbs the whole machine in 1.4 m of floor space,
+ * bending up gently at the foot and over at the top, and the guide holds the marbles on it where it is near vertical.
+ */
+const SHAPE: Readonly<Record<string, Shape>> = {
+  M01: {
+    via: [
+      { at: { x: 4, y: 0.9, z: 0.35 }, tangent: { x: 0, y: 1.2, z: 0 } },
+      { at: { x: 3.8, y: 10.7, z: 0.1 }, tangent: { x: -0.1, y: 1.2, z: 0 } },
+    ],
+    reach: 0.5,
+  },
+  M02: { lead: 1.8, reach: 0.8 },
+};
+
+/** The ports of stage `index` (0 for M01) in the machine plan, which real stages are built on too. */
+export function layoutPorts(index: number): { entry: Port; exit: Port } {
+  const { entry, exit } = STAGE_LAYOUT[index] as (typeof STAGE_LAYOUT)[number];
+  return { entry, exit };
+}
+
+/**
+ * A smooth path between two ports: horizontal at both ends, a cubic Hermite curve between, shaped by `shape`. Few long
+ * segments where it is gentle, short ones where it turns.
+ */
+export function bridge(entry: Port, exit: Port, shape: Shape = {}): Vec3Like[] {
+  const lead = shape.lead ?? 0;
+  const dir0 = new Vector3(Math.cos(entry.heading), 0, Math.sin(entry.heading));
+  const start = new Vector3(entry.position.x, entry.position.y, entry.position.z);
+  const p0 = start.clone().addScaledVector(dir0, lead);
   const p1 = new Vector3(exit.position.x, exit.position.y, exit.position.z);
-  const chord = p0.distanceTo(p1);
-  const m0 = new Vector3(Math.cos(entry.heading), 0, Math.sin(entry.heading)).multiplyScalar(chord);
-  const m1 = new Vector3(Math.cos(exit.heading), 0, Math.sin(exit.heading)).multiplyScalar(chord);
-  const out: Vec3Like[] = [];
-  for (let i = 0; i <= SAMPLES; i++) {
-    const t = i / SAMPLES;
-    const h00 = 2 * t ** 3 - 3 * t ** 2 + 1;
-    const h10 = t ** 3 - 2 * t ** 2 + t;
-    const h01 = -2 * t ** 3 + 3 * t ** 2;
-    const h11 = t ** 3 - t ** 2;
-    const p = p0.clone().multiplyScalar(h00).addScaledVector(m0, h10).addScaledVector(p1, h01).addScaledVector(m1, h11);
-    out.push({ x: p.x, y: p.y, z: p.z });
+  const reach = shape.reach ?? Math.max(Math.hypot(p1.x - p0.x, p1.z - p0.z), RISE_REACH * Math.abs(p1.y - p0.y), MIN_REACH);
+  const knots = [
+    { p: p0, t: dir0.clone().multiplyScalar(reach) },
+    ...(shape.via ?? []).map((v) => ({ p: new Vector3(v.at.x, v.at.y, v.at.z), t: new Vector3(v.tangent.x, v.tangent.y, v.tangent.z) })),
+    { p: p1, t: new Vector3(Math.cos(exit.heading), 0, Math.sin(exit.heading)).multiplyScalar(reach) },
+  ];
+  const dense: Vector3[] = [];
+  for (let k = 0; k + 1 < knots.length; k++) {
+    const a = knots[k] as (typeof knots)[number];
+    const b = knots[k + 1] as (typeof knots)[number];
+    for (let i = k === 0 ? 0 : 1; i <= DENSE; i++) {
+      const t = i / DENSE;
+      const h00 = 2 * t ** 3 - 3 * t ** 2 + 1;
+      const h10 = t ** 3 - 2 * t ** 2 + t;
+      const h01 = -2 * t ** 3 + 3 * t ** 2;
+      const h11 = t ** 3 - t ** 2;
+      dense.push(a.p.clone().multiplyScalar(h00).addScaledVector(a.t, h10).addScaledVector(b.p, h01).addScaledVector(b.t, h11));
+    }
   }
-  return out;
+  // Keep a sample where the curve has turned by TURN since the last segment began, or has run MAX_SEGMENT.
+  const out: Vector3[] = lead > 0 ? [start, dense[0] as Vector3] : [dense[0] as Vector3];
+  let anchor = 0;
+  let heading: Vector3 | null = null;
+  for (let i = 1; i < dense.length; i++) {
+    const step = (dense[i] as Vector3).clone().sub(dense[i - 1] as Vector3);
+    if (step.lengthSq() < 1e-12) continue;
+    step.normalize();
+    heading ??= step;
+    const turned = Math.acos(Math.min(1, heading.dot(step)));
+    const run = (dense[i] as Vector3).distanceTo(dense[anchor] as Vector3);
+    if (i === dense.length - 1 || turned >= TURN || run >= MAX_SEGMENT) {
+      out.push(dense[i] as Vector3);
+      anchor = i;
+      heading = null;
+    }
+  }
+  return out.map((p) => ({ x: p.x, y: p.y, z: p.z }));
 }
 
 /** The point and unit direction `distance` along a polyline. */
@@ -103,28 +163,40 @@ function magazine(path: readonly Vec3Like[], count: number, start: number): { ma
   });
 }
 
-/** A filler for stage `id`. `ports` defaults to the stage's arc of the ring. */
+/** The rail line of the filler for stage `id`: the centre of the marble from the entry port to the exit port. */
+export function fillerPath(id: string, ports?: { entry: Port; exit: Port }): Vec3Like[] {
+  const index = STAGES.findIndex((s) => s.id === id);
+  if (index < 0) throw new Error(`${id} is not a stage`);
+  const { entry, exit } = ports ?? layoutPorts(index);
+  return bridge(entry, exit, SHAPE[id]);
+}
+
+/** A filler for stage `id`. `ports` defaults to the stage's ports in the machine plan. */
 export function fillerStage(id: string, ports?: { entry: Port; exit: Port }): StageDefinition {
   const index = STAGES.findIndex((s) => s.id === id);
   if (index < 0) throw new Error(`${id} is not a stage`);
-  const { entry, exit } = ports ?? ringPorts(index);
-  const path = bridge(entry, exit);
+  const { entry, exit } = ports ?? layoutPorts(index);
+  const path = fillerPath(id, { entry, exit });
   const length = pathLength(path);
 
   const magazineCount = id === "M30" ? 11 : id === "M13" ? 1 : 0;
-  const slots = magazine(path, magazineCount, id === "M30" ? 0.1 : length / 2);
+  // M30's magazine sits at the low end of its path, inside its hold zone; M13's marble sits mid-path.
+  const slots = magazine(path, magazineCount, id === "M30" ? length - 0.08 - 10 * MAGAZINE_SPACING : length / 2);
+  const planned = STAGE_LAYOUT[index] as (typeof STAGE_LAYOUT)[number];
+  const volumes = planned.volumes;
+  const holdZones = magazineCount > 0 ? (planned.holdZones ?? []) : [];
   const box = pathBox(path);
-  const heading = Math.atan2(entry.position.z, entry.position.x);
+  const heading = planned.view.yaw;
 
   return {
     id,
     entry,
     exit,
-    volumes: [box],
-    ...(magazineCount > 0 ? { holdZones: [box] } : {}),
+    volumes,
+    ...(holdZones.length > 0 ? { holdZones } : {}),
     ...(magazineCount > 0 ? { initialMarbles: slots.map((s) => s.marble) } : {}),
     plate: {
-      position: { x: 4.5 * Math.cos(heading), y: RING.y + 0.6, z: 4.5 * Math.sin(heading) },
+      position: { x: 4.5 * Math.cos(heading), y: planned.view.height, z: 4.5 * Math.sin(heading) },
       yaw: Math.PI / 2 - heading,
     },
     sound: { pass: { preset: "tick", pitch: 1 + index / 30, gain: 0.5 } },
@@ -148,7 +220,7 @@ export function fillerStage(id: string, ports?: { entry: Port; exit: Port }): St
         for (const { body } of ctx.marbles()) {
           const p = body.translation();
           if (!inBox(p, box)) continue;
-          let best: { dir: Vector3; dist: number } | null = null;
+          let best: { dir: Vector3; offset: Vector3; dist: number } | null = null;
           for (let i = 0; i + 1 < path.length; i++) {
             const a = path[i] as Vec3Like;
             const b = path[i + 1] as Vec3Like;
@@ -156,18 +228,28 @@ export function fillerStage(id: string, ports?: { entry: Port; exit: Port }): St
             const len = d.length();
             d.divideScalar(len);
             const rel = new Vector3(p.x - a.x, p.y - a.y, p.z - a.z);
-            const s = rel.dot(d);
-            if (s < 0 || s > len) continue;
-            const dist = rel.addScaledVector(d, -s).length();
-            if (dist < TUBE && (best === null || dist < best.dist)) best = { dir: d, dist };
+            const s = Math.min(len, Math.max(0, rel.dot(d)));
+            const offset = rel.addScaledVector(d, -s);
+            const dist = offset.length();
+            if (dist < TUBE && (best === null || dist < best.dist)) best = { dir: d, offset, dist };
           }
           if (best === null) continue;
           const v = body.linvel();
           const along = v.x * best.dir.x + v.y * best.dir.y + v.z * best.dir.z;
           // Cancel gravity along the slope and steer the speed toward the cruise speed.
           const accel = GRAVITY * best.dir.y + Math.min(CRUISE_MAX_ACCEL, CRUISE_GAIN * (CRUISE_SPEED - along));
-          const k = MARBLE_MASS * accel * dt;
-          body.applyImpulse({ x: best.dir.x * k, y: best.dir.y * k, z: best.dir.z * k }, true);
+          // Guide: pull the marble back toward the rail line, and damp its sideways speed.
+          const guide = best.offset
+            .clone()
+            .addScaledVector(best.dir, -best.offset.dot(best.dir))
+            .multiplyScalar(-GUIDE_STIFFNESS)
+            .sub(new Vector3(v.x, v.y, v.z).addScaledVector(best.dir, -along).multiplyScalar(GUIDE_DAMPING));
+          if (guide.length() > GUIDE_MAX_ACCEL) guide.setLength(GUIDE_MAX_ACCEL);
+          const k = MARBLE_MASS * dt;
+          body.applyImpulse(
+            { x: (best.dir.x * accel + guide.x) * k, y: (best.dir.y * accel + guide.y) * k, z: (best.dir.z * accel + guide.z) * k },
+            true,
+          );
         }
       };
 
@@ -201,7 +283,7 @@ export function fillerStage(id: string, ports?: { entry: Port; exit: Port }): St
 
 /**
  * All 30 stages: the given real ones, and a filler for every other id. A filler next to a real stage takes that stage's
- * port, so the loop stays closed; between two fillers it uses the ring.
+ * port, so the loop stays closed; between two fillers it uses the ports of the machine plan.
  */
 export function fillerCircuit(real: readonly StageDefinition[] = []): StageDefinition[] {
   const byId = new Map(real.map((d) => [d.id, d]));
@@ -210,8 +292,8 @@ export function fillerCircuit(real: readonly StageDefinition[] = []): StageDefin
     if (given !== undefined) return given;
     const prev = byId.get((STAGES[(i + 29) % 30] as { id: string }).id);
     const next = byId.get((STAGES[(i + 1) % 30] as { id: string }).id);
-    const ring = ringPorts(i);
-    return fillerStage(s.id, { entry: prev?.exit ?? ring.entry, exit: next?.entry ?? ring.exit });
+    const plan = layoutPorts(i);
+    return fillerStage(s.id, { entry: prev?.exit ?? plan.entry, exit: next?.entry ?? plan.exit });
   });
 }
 
