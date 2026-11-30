@@ -43,7 +43,9 @@ async function fixture() {
 
 describe("M08 Zigzag ladder", () => {
   it("accepts the real vortex funnel's handoff without backing up or stalling on the entrance rail", async () => {
-    const built = Object.values(import.meta.glob<StageModule>("../*/index.ts", { eager: true })).map((m) => m.stage);
+    // M13's filler seats its marble mid-path and lets it circulate at once; the real M13 holds that marble until the first
+    // arrival, so its 12th pass of M08 comes later (about 190 s). That timing belongs to M13's own tests.
+    const built = Object.values(import.meta.glob<StageModule>("../*/index.ts", { eager: true })).map((m) => m.stage).filter((s) => s.id !== "M13");
     const h = await createHeadlessMachine({
       stages: fillerCircuit(built),
       strings: { ...fillerStrings(), "../strings/M08.ts": strings },
