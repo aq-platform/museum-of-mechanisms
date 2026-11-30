@@ -6,14 +6,14 @@ import { CRADLE, GATE_POINT, GONDOLAS, PITCH, WHEEL, cradlePose, railY } from ".
 export const TIMING = {
   /** The shortest rest at each station. */
   dwell: 0.1,
-  /** The speed of a marble carried round the wheel, which stays below the 0.75 m/s at which Rapier's CCD fights a moving rail. */
-  carry: 0.7,
+  /** The maximum rim speed; the driven carriers have CCD as well as the marbles. */
+  carry: 2.8,
   /** How quickly the wheel gets up to that speed (m/s²). */
-  accel: 3.5,
+  accel: 8,
   /** A pin or a gate takes this long to travel all the way. */
-  pin: 0.1,
+  pin: 0.05,
   /** A cradle takes this long to tip all the way. */
-  tip: 0.35,
+  tip: 0.12,
   /** A cradle starts to tip this long before it reaches the top. */
   early: 0.4,
 } as const;
@@ -25,7 +25,7 @@ const GATE_REACH = 0.2;
 const GATE_WATCH = 0.6;
 
 /** A marble slower than this has come to rest in its cradle (m/s). */
-const SETTLED = 0.05;
+const SETTLED = 0.08;
 
 export interface Body {
   readonly position: Vec3Like;

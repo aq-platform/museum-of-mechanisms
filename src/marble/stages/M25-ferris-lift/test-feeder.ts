@@ -18,7 +18,8 @@ const CATCHER = { length: 0.9, slope: (1.5 * Math.PI) / 180 } as const;
 
 const at = (x: number, y: number, z: number): Vec3Like => ({ x, y, z });
 
-export function feederStage(interval: number): StageDefinition {
+/** Advance rear release pins by their extra free-roll time to preserve spacing at the entry port. */
+export function feederStage(interval: number, releaseAdvances: readonly number[] = []): StageDefinition {
   const rise = Math.tan(MAGAZINE.slope);
   const start = at(ENTRY.position.x - MAGAZINE.lead - (MAGAZINE_MARBLES - 1) * MAGAZINE.spacing - 0.05, 0, ENTRY.position.z);
   const feeder = [at(start.x, ENTRY.position.y - rise * start.x, ENTRY.position.z), ENTRY.position];
@@ -69,7 +70,7 @@ export function feederStage(interval: number): StageDefinition {
         step(dt) {
           time += dt;
           slots.forEach((s, j) => {
-            const release = RELEASE_AT + j * interval;
+            const release = RELEASE_AT + j * interval - (releaseAdvances[j] ?? 0);
             if (time >= release && time < release + dt * 1.5) {
               pins[j]?.setNextKinematicTranslation({ x: s.x + MARBLE.radius + 0.0035, y: s.y - 0.004 - PIN_DROP, z: s.z });
             }

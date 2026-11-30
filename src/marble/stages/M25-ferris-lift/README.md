@@ -4,7 +4,7 @@ Spec: M25 (a wheel of gondolas carries marbles up 2 m and tips them out at the t
 
 A marble rolls down the **entry rail** from the entry port to a **gate**, a bar across the rail. When the wheel is at rest with
 a cradle at the bottom, the gate lifts and the marble rolls into that cradle, a short piece of the standard rail on a
-kinematic body, and stops against its **stop bar**. The wheel then turns a quarter at a time. Its four cradles hang from
+driven rigid body, and stops against its **stop bar**. The wheel then turns a quarter at a time. Its four cradles hang from
 pivots on the rim and so keep their rails level all the way round. When a cradle reaches the top it **tips** about its east
 end, its stop lifts, and the marble rolls out onto the **exit rail** down to the exit port, 2 m above the entry.
 
@@ -24,19 +24,20 @@ end, its stop lifts, and the marble rolls out onto the **exit rail** down to the
   (the wheel is 1.5 m wide there).
 * Marbles are kept on the rails round their bends by two low walls beside each bend. A bare two-rod rail drops a marble that
   is a little fast or a little off line.
-* **Carry speed.** Rapier's continuous collision detection, which every marble has, pushes a marble through a kinematic rail
-  that moves it faster than about 0.75 m/s (it then sinks through the rods, a thick floor and walls alike). The wheel
-  therefore never carries a marble faster than 0.7 m/s (`TIMING.carry`), with a trapezoidal profile. A lift of 2 m on a wheel
-  of 1.12 m radius is 3.5 m of travel, so the carry alone is about 5.5 s.
-* **Transit time.** A marble takes about 13 s from the entry port to the exit port when it comes alone and 14 to 18 s when
-  marbles come every 2 s. The layout budgets M25 9 s (10 s at worst); that cannot be met by this design without switching
-  the marbles' continuous collision detection off while they are aboard, which the framework's marble contract does not
-  allow. The tests bound the transit at `TRANSIT_LIMIT` in `m25.test.ts`.
-* **Capacity.** At one marble every 2 s and a transit of 14 s about 7 marbles are in the stage at once; the layout rates it for 5.
+* **Carry speed.** The carriers are dynamic bodies with continuous collision detection (CCD), driven by linear and angular
+  velocities toward the wheel's next pose each fixed step. CCD on both contact partners keeps the rising floor from passing
+  through a marble at speed. Only the stage's own parts receive drive velocities; marbles retain their standard physics,
+  including CCD, friction and restitution. The suspended drive counteracts gravity on its parts.
+* **Transit time.** The wheel uses a trapezoidal speed profile capped at 2.8 m/s with 8 m/s² acceleration. Pins and tipping
+  cradles close before the next turn. Tests enforce the layout's 9 s budget for isolated arrivals and 10 s worst-case budget
+  for arrivals two seconds apart, including entry, loading, lift, unloading and exit.
 
 ## Testing
 
 `m25.test.ts` runs M25 with the test feeder (`feederStage(interval)`), which takes M30's id because only M30 may start with
-marbles. Five rounds of eleven marbles at the layout's worst-case spacing (with Reset all between them) make 55 passes.
-`tests/circuit.test.ts` puts M25 between the stock ring fillers, whose ports are 2 m below M25's; the filler beside it cannot
-climb that, so that test fails while M24 and M26 are fillers.
+marbles. An isolated feeder calibration measures the extra free-roll time from the rear magazine slots and advances their
+release pins accordingly. The tests then verify the actual entry-port arrivals are two seconds apart, rather than just
+spacing the pin releases. Five rounds of eleven marbles with fixed seed 5 (and Reset all between rounds) make 55 passes.
+They assert no lost or stuck marbles, legal port speeds, the layout's transit limit, at least 2 m of measured rise per marble,
+and CCD still enabled on every marble. They also enforce the 30 s wall-time limit for the 55-pass test.
+`tests/circuit.test.ts` checks integration with the other real stages and the current fillers for five simulated minutes.
