@@ -1,0 +1,58 @@
+const placardEn =
+  "Theo Jansen builds walking machines from plastic tube, and found the proportions of their legs by letting a computer breed linkages for years. His thirteen holy numbers give every link its length. One crank drives each leg and its foot traces a loop with a flat bottom. While the foot is down it moves back as fast as the body moves forward, so it hardly slides. Twelve legs, each at its own crank angle, keep feet on the ground.";
+const placardEs =
+  "Theo Jansen construye máquinas andantes con tubo de plástico y halló las proporciones de sus patas dejando que un ordenador criara eslabonamientos durante años. Sus trece números sagrados dan a cada barra su longitud. Una manivela mueve cada pata y su pie dibuja un lazo con la base plana. Mientras el pie apoya, retrocede tan rápido como avanza el cuerpo, así que apenas resbala. Doce patas, cada una con su ángulo de manivela, mantienen pies en el suelo.";
+
+export const en = {
+  name: "Jansen walker",
+  placard: placardEn,
+  origin: "Theo Jansen, the Netherlands",
+  era: "1990 onwards",
+  summary: "Twelve legs of Jansen's linkage walk along a track, and the feet that are down hardly slip.",
+  "control.crankSpeed": "Crank speed",
+  "control.gait": "Leg order",
+  "control.turnAround": "Turn around",
+  "option.gait.alternating": "Alternating",
+  "option.gait.wave": "Wave",
+  "readout.bodySpeed": "Body speed",
+  "readout.stanceFeet": "Feet on the ground",
+  "readout.stanceSlipPercent": "Foot slip, % of body speed",
+  "readout.distance": "Distance walked",
+  "readout.footfalls": "Footfalls",
+  "part.track": "Track",
+  "part.body": "Body frame and pivot shaft",
+  "part.crankshaft": "Crankshaft and cranks",
+  "part.legs": "Leg linkages",
+  "part.feet": "Feet",
+  "part.motor": "Motor and gears",
+  "step.1": "The motor turns the crankshaft. Each of the twelve cranks is set at its own angle.",
+  "step.2": "Every crank drives a leg of ten links hung from the body at a fixed pivot.",
+  "step.3": "Each foot traces a loop with a flat bottom. Feet that are down move back as fast as the body moves forward.",
+};
+
+export const es: Record<keyof typeof en, string> = {
+  name: "Caminante de Jansen",
+  placard: placardEs,
+  origin: "Theo Jansen, Países Bajos",
+  era: "Desde 1990",
+  summary: "Doce patas del mecanismo de Jansen recorren una pista, y los pies apoyados casi no resbalan.",
+  "control.crankSpeed": "Velocidad de la manivela",
+  "control.gait": "Orden de las patas",
+  "control.turnAround": "Dar la vuelta",
+  "option.gait.alternating": "Alternado",
+  "option.gait.wave": "En ola",
+  "readout.bodySpeed": "Velocidad del cuerpo",
+  "readout.stanceFeet": "Pies en el suelo",
+  "readout.stanceSlipPercent": "Resbalón del pie, % de la velocidad del cuerpo",
+  "readout.distance": "Distancia recorrida",
+  "readout.footfalls": "Pasos dados",
+  "part.track": "Pista",
+  "part.body": "Bastidor y eje de pivotes",
+  "part.crankshaft": "Cigüeñal y manivelas",
+  "part.legs": "Eslabonamientos de las patas",
+  "part.feet": "Pies",
+  "part.motor": "Motor y engranajes",
+  "step.1": "El motor gira el cigüeñal. Cada una de las doce manivelas tiene su propio ángulo.",
+  "step.2": "Cada manivela mueve una pata de diez barras colgada del cuerpo por un pivote fijo.",
+  "step.3": "Cada pie dibuja un lazo con la base plana. Los pies apoyados retroceden tan rápido como avanza el cuerpo.",
+};

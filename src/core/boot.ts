@@ -1,5 +1,6 @@
 import { WebAudioBackend } from "../audio/web-backend";
 import { installHook } from "./hook";
+import { LoadingScreen } from "./loading-screen";
 import { createRuntime } from "./runtime";
 import type { Runtime } from "./runtime";
 import { createView } from "./view";
@@ -53,6 +54,8 @@ export async function boot(modules: BootModules): Promise<AppContext> {
     uiRoot,
     audioBackend: new WebAudioBackend(),
   });
+  // The cover goes up before the canvas exists and comes down only after the first complete frame.
+  const loadingScreen = new LoadingScreen(document.body, rt.loading, rt.strings);
   const view = createView(rt, document.body);
   const ctx: AppContext = { ...rt, view };
 
@@ -60,13 +63,16 @@ export async function boot(modules: BootModules): Promise<AppContext> {
   rt.shortcuts.attach(window);
   const hook = installHook(window, rt);
 
-  for (const system of collectSystems(modules.systems)) {
-    const done = rt.loading.begin(system.name);
+  const systems = collectSystems(modules.systems);
+  // Registering every system's work first keeps the progress meaningful from the start.
+  const finish = systems.map((system) => rt.loading.begin(system.name));
+  for (const [i, system] of systems.entries()) {
     await system.init(ctx);
-    done();
+    (finish[i] as () => void)();
   }
 
-  hook.ready = true;
   view.start();
+  loadingScreen.dismiss();
+  hook.ready = true;
   return ctx;
 }

@@ -18,8 +18,13 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `building/` | The museum building and the visitor: collision world, waypoint graph, walking body, generated textures, shell and fixtures, day and night. Pure parts run in Node. |
 | `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
 | `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
+<<<<<<< HEAD
 | `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`. Later tickets add the rest. |
 | `ui/` | The menu, passport, About panel and help overlay (DOM, no renderer): see "The menu" below. |
+=======
+| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`, `display.ts` adds the quality selector, fps counter and screenshot, `interface.ts` (Inspect, minimap, directory board). Later tickets add the rest. |
+| `interface/` | Inspect camera and controls, the minimap, the directory board and the walk-to helper: see "Inspect, minimap and directory" below. |
+>>>>>>> refs/remotes/central/main
 | `strings/` | `ui.ts` and one file per item. |
 | `lib/parts/` | Shared parts: involute gears, rods and pins, springs, chains, the live plot. |
 
@@ -39,9 +44,10 @@ export const system: System = {
 };
 ```
 
-`AppContext` is the `Runtime` plus `view` (`view.renderer`). A module with no `system` export throws.
-Each system's `init` is tracked with `ctx.loading.begin(name)`, so the loading screen (R18) reads
-`ctx.loading.progress` (0–1), `ctx.loading.current` and `ctx.loading.changes`.
+`AppContext` is the `Runtime` plus `view` (`view.renderer`, `view.viewport`, `view.capture()`). A module with no `system` export throws.
+Boot registers every system's `init` with `ctx.loading.begin(name)` before running the first, so the loading screen (R18) reads
+`ctx.loading.progress` (0–1), `ctx.loading.current` (the earliest unfinished item) and `ctx.loading.changes`.
+After the last `init`, `view.start()` draws the first frame, the loading screen is removed, and only then does `ready` become true.
 
 ## Runtime (`core/runtime.ts`)
 
@@ -50,8 +56,13 @@ Each system's `init` is tracked with `ctx.loading.begin(name)`, so the loading s
 | Field | Purpose |
 | --- | --- |
 | `params` | Parsed URL parameters. |
+<<<<<<< HEAD
 | `quality` | `QUALITY_SETTINGS[params.quality]`: `shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`. Low has no shadows (R15). |
 | `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `daynight`, `tour`, `marble`, `loading`, `visitor` | Described below. |
+=======
+| `quality` | `QualityControl`: `level`, `settings` (`shadows`, `shadowMapSize`, `maxPixelRatio`, `antialias`), `set(level)`, `changes`. Starts at `?quality=`; low has no shadows (R15). See Quality below. |
+| `rng`, `registry`, `sim`, `mode`, `strings`, `units`, `shortcuts`, `ui`, `audio`, `materials`, `lights`, `tour`, `marble`, `loading`, `visitor` | Described below. |
+>>>>>>> refs/remotes/central/main
 | `scene`, `camera` | The shared `THREE.Scene` and the 60° vertical FOV `PerspectiveCamera`, placed at `VISITOR_START`. |
 | `frames` | `Emitter<{dt, frame}>`, emitted once per rendered frame after the simulation steps and before drawing. Camera control and per-frame UI hook in here. |
 | `resetAll()` | R22. Same as `sim.resetAll()`. |
@@ -292,6 +303,7 @@ the whole mezzanine (tested).
 and a short press without a drag walks to the floor point under the pointer. The nearest mesh under the pointer must be a
 floor (`userData.walkable`); a click on a wall, an exhibit or glass does nothing. Any WASD key press ends a walk.
 
+<<<<<<< HEAD
 ## The menu (`ui/`, `systems/menu.ts`) (R11, R12, R13, R14, R15, R21, R22, R28)
 
 `systems/menu.ts` (order -5, after the building) builds the `Menu` in the `menu` UI layer: a **Menu** button (top right) opens a
@@ -311,6 +323,35 @@ the page with `?quality=` set and every other parameter kept; the other toggles 
   registry leaves Space and Enter alone on a focused button, so pressing a button never also pauses the tour.
 * **Tour button slot**: `menuSlot(rt.ui, "tour")` returns the container in the panel where the tour system adds its "Guided
   tour" button. It throws before the menu exists, so that system must start after the menu (order above -5).
+=======
+## Inspect, minimap and directory (`interface/`, `systems/interface.ts`)
+
+Covers the visitor's way around: Inspect, R09 (minimap), R10 (directory board) and the list of the 70 items that R12 and R28
+can share. The system starts at order 20, after the exhibits and the marble machine have registered, and reads
+`rt.registry` live: `itemRows(rt)` (`interface/items.ts`) is the 70 items in catalog order with `name`, `summary` (the
+`summary` key of the item's strings file, null while it has none) and `status` (`running`, `paused`, `notOperating`). An item
+that has not been built is not operating and has no object anywhere; it appears as soon as it registers.
+
+* **Inspect** (`rt.mode.inspect(id)`, `?exhibit=`, `?stage=`, `goTo`). The camera takes its view of the item when the mode
+  starts (no flight through the building) and orbits it: drag, the wheel, or the buttons of the bottom toolbar (all native
+  buttons, so the keyboard reaches them). An exhibit is orbited only inside its plinth's clear arc (`Plinth.view`: arc, distance
+  range) with the camera at most 0.3 m below the ceiling, so it never meets a wall or a neighbour (`interface/focus.ts`, tested
+  for all 40). A stage is orbited around its bounding sphere from the registry, kept outside the machine and inside the
+  mezzanine railing; a stage not built yet is looked at as the whole machine. An exhibit shows its own panel (docked); a
+  stage shows a card with its placard, pass count and status. `Escape` (bound here) returns to Free roam from Inspect and from
+  the tour, and the visitor lands where the camera was.
+* **Minimap** (`interface/minimap.ts`). The building outline, 40 exhibit markers at their plinths, 30 stage markers and the
+  visitor (position and facing). Every marker is a button whose colour follows its status; activating it calls the walker.
+  Stage markers sit where the visitor will stand: `stageStation(id)` (`interface/stations.ts`), 30 floor stations round the
+  machine, two rings between the machine and the railing. The map hides during the tour.
+* **Walking** (`interface/walk.ts`). `createWalker(rt).go(id)` walks to an exhibit (`visitor.walkToExhibit`) or a stage
+  station (`visitor.walkTo`, facing the stage). From Inspect or the tour it first switches to Free roam and starts the walk on
+  the first frame the visitor is standing.
+* **Directory board** (`interface/directory.ts`, plan in `layout.ts` `DIRECTORY_BOARD`). A board on the lobby's left wall,
+  ahead of the start position, drawn from the registry (status colour and glyph for each of the 70 items; redrawn only when a
+  status or the language changes). Within `panelRange` of it in Free roam the directory panel opens: every item with its
+  summary, status and a Walk there button. The tour can frame the board from `DIRECTORY_BOARD`; the panel is hidden during the tour.
+>>>>>>> refs/remotes/central/main
 
 ## Part library (`lib/parts/`)
 
@@ -350,3 +391,21 @@ xy plane.
 
 Co-located `*.test.ts` in `src/` and anything in `tests/**/*.test.ts` run under `vitest run`. Keep each test under its budget
 (a stage test under 30 s of wall time); fast-forward with `sim.run` or `sim.stepN`, never real time.
+
+## Quality, loading screen, resize, screenshot and fps (R15, R18, R19, R24)
+
+* **Quality (`core/quality.ts`).** `rt.quality.set("low" | "medium" | "high")` switches while running. Low turns shadows off:
+  `renderer.shadowMap.enabled` and the light rig's shadow casters (`lights.applyQuality`); medium and high use 1024 and 2048 shadow maps.
+  Switching rebuilds materials once; it adds and removes no light. The pixel-ratio cap follows the level (1, 1.5, 2). `antialias` is
+  fixed when the renderer is created, so it follows the level at load only. `systems/display.ts` adds a labelled quality `<select>`
+  in the `display` UI layer.
+* **Loading screen (`core/loading-screen.ts`).** An opaque full-window cover (not a UI layer, so `?record=1` does not hide it) with a
+  `role="progressbar"`, created before the canvas and removed after the first complete frame. Its progress never goes backwards.
+  Register any asset work with `ctx.loading.begin(label)` inside `init`.
+* **Resize and density (`core/viewport.ts`).** `view.viewport.size` is `{ width, height, pixelRatio, aspect }` in CSS pixels; `view.viewport.changes`
+  emits on window resize, on a change of `devicePixelRatio` (moving between displays) and on a quality change. The ratio is
+  `min(devicePixelRatio, quality cap)`, lowered so the drawing buffer stays within 3840×2160 pixels. Designed for 1280×720 to 3840×2160;
+  UI uses viewport-relative sizes.
+* **Screenshot (`P`) and fps (`F`).** `systems/display.ts` binds both reserved keys. `P` draws the scene and saves the canvas as
+  `museum-YYYYMMDD-HHMMSS.png` (the UI is not included). `F` shows or hides a counter averaged over 0.5 s of real time (`core/fps.ts`).
+  Both keys work with `?record=1`, though the counter is hidden there.
