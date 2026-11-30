@@ -16,7 +16,8 @@ it("connects the filler circuit to M13's pinned ports without losing marbles ups
     search: "?seed=13",
   });
   try {
-    h.rt.sim.run(60);
+    // The pinned filler route reaches M12 after the initial magazine/lift traversal.
+    h.rt.sim.run(120);
     const stats = h.machine.stats();
     const upstream = h.machine.passes().filter((p) => p.stage === "M12");
     // Include upstream passes in the assertion so a failure identifies an unreachable entry.
