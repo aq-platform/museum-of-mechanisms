@@ -34,7 +34,7 @@ export const TRACK = {
   /** Distance from one bar to the next, bar width along z and thickness. A bar's length is set by its note. */
   pitch: 0.12,
   barWidth: 0.11,
-  /** The last bar is wider, so that a marble hopping off the one before cannot clear it. */
+  /** The last bar of each flight is wider, so a marble hopping off the one before cannot clear it. */
   lastBarExtra: 0.04,
   barThickness: 0.012,
   /**
@@ -100,7 +100,7 @@ export function bars(): Bar[] {
   return Array.from({ length: BAR_COUNT }, (_, i) => {
     const note = SCALE[i] as number;
     const going = i < FLIGHT;
-    const width = i === BAR_COUNT - 1 ? TRACK.barWidth + TRACK.lastBarExtra : TRACK.barWidth;
+    const width = i === FLIGHT - 1 || i === BAR_COUNT - 1 ? TRACK.barWidth + TRACK.lastBarExtra : TRACK.barWidth;
     return {
       index: i,
       top: {
@@ -108,7 +108,7 @@ export function bars(): Bar[] {
         y: barLevel(i) - MARBLE.radius,
         // The wider last bar keeps the edge the marble arrives at where the pitch puts it.
         z: going
-          ? TRACK.firstBar - i * TRACK.pitch
+          ? TRACK.firstBar - i * TRACK.pitch - (width - TRACK.barWidth) / 2
           : TRACK.returnFirstBar + (i - FLIGHT) * TRACK.pitch + (width - TRACK.barWidth) / 2,
       },
       length: 0.2 / Math.sqrt(note),

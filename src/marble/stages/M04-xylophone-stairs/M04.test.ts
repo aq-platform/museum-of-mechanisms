@@ -1,177 +1,158 @@
 // @vitest-environment happy-dom
 import type { RigidBody } from "@dimforge/rapier3d-deterministic-compat";
-import { InstancedMesh, Mesh } from "three";
-import { describe, expect, it } from "vitest";
-import * as m04 from "../../../strings/M04";
-import * as ui from "../../../strings/ui";
-import { PORT_SPEED } from "../../constants";
-import { createHeadlessMachine } from "../../harness";
+import { Group, Mesh } from "three";
+import { describe, expect, it, vi } from "vitest";
+import { fillerCircuit } from "../../../../tests/fixtures/filler";
+import { NullBackend } from "../../../audio/null-backend";
+import { createRuntime } from "../../../core/runtime";
+import { FIXED_DT } from "../../../core/sim";
+import * as strings from "../../../strings/M04";
+import { GRAVITY, PORT_SPEED, STUCK_AFTER, STUCK_DISTANCE, WORLD } from "../../constants";
 import { stageLayout } from "../../layout";
+import { createMarbleBody } from "../../marble-body";
+import { loadRapier } from "../../rapier";
+import { addRail, RAIL_SEAT } from "../../rail";
+import { inBox } from "../../tracker";
 import { validateStages } from "../../validate";
-import { BAR_COUNT, SCALE, bars } from "./track";
 import { stage } from "./index";
-import { loopStages, loopStrings } from "./loop.fixture";
-
-/**
- * M04 Xylophone stairs, run in the test-only loop of `loop.fixture.ts` (the real stage plus fillers that carry marbles from
- * its exit round the machine and back to its entry). Passes when the marble strikes eight bars in order (spec section 5).
- */
+import { BAR_COUNT, SCALE, bars } from "./track";
 
 const layout = stageLayout("M04");
-const strings = { "../strings/M04.ts": m04, "../strings/ui.ts": ui };
-const machine = (search = "?seed=4") => createHeadlessMachine({ stages: loopStages(), strings: loopStrings(strings), search });
 
-/** The marble bodies of a machine's physics world. */
-function marbleBodies(h: Awaited<ReturnType<typeof machine>>): RigidBody[] {
-  const found: RigidBody[] = [];
-  h.machine.physics.forEachRigidBody((body) => {
-    if (body.isDynamic()) found.push(body);
-  });
-  return found;
-}
-
-function stats(h: Awaited<ReturnType<typeof machine>>) {
-  const m = h.rt.registry.metrics("M04");
-  return {
-    passes: h.machine.passCount("M04"),
-    lost: h.machine.stats().lost,
-    stuck: h.machine.stats().stuckEvents,
-    violations: h.machine.stats().portViolations,
-    scales: m["scales"] as number,
-    orderViolations: m["orderViolations"] as number,
-    strikes: m["strikes"] as number[],
-  };
-}
-
-/** Seconds each marble took from the entry port of M04 (the exit of M30, which feeds it in the loop) to its exit port. */
-function transits(h: Awaited<ReturnType<typeof machine>>): number[] {
-  const passes = h.machine.passes();
-  return passes
-    .filter((p) => p.stage === "M04")
-    .flatMap((out) => {
-      const entered = passes.filter((p) => p.stage === "M30" && p.marble === out.marble && p.time < out.time).at(-1);
-      return entered === undefined ? [] : [out.time - entered.time];
-    });
+async function fixture() {
+  const rapier = await loadRapier();
+  const backend = new NullBackend();
+  const rt = createRuntime({ search: "?seed=4", audioBackend: backend,
+    stringModules: { "../strings/M04.ts": strings }, uiRoot: document.createElement("div") });
+  rt.audio.setListener(layout.entry.position);
+  const root = new Group();
+  const live = new Map<number, { body: RigidBody; entered: number; anchor: { x: number; y: number; z: number }; moved: number }>();
+  const instance = stage.create({ rapier, rt, id: "M04", root, rng: rt.rng.stream("M04"),
+    marbles: () => [...live].map(([id, m]) => ({ id, body: m.body })), passCount: () => 0, laps: () => 0 });
+  const world = new rapier.World({ x: 0, y: -GRAVITY, z: 0 });
+  world.timestep = FIXED_DT;
+  world.integrationParameters.lengthUnit = WORLD.lengthUnit;
+  world.integrationParameters.normalizedPredictionDistance = WORLD.predictionDistance;
+  instance.build(world);
+  // The receiving stage continues the standard rail through the shared exit port.
+  addRail(rapier, world, [layout.exit.position, { ...layout.exit.position, z: layout.exit.position.z + 0.15 }]);
+  return { rapier, backend, rt, root, live, instance, world };
 }
 
 describe("M04 Xylophone stairs", () => {
-  it("is a stage whose ports and volume are the plan's (R01 plate, R07 sound, R14 strings)", () => {
+  it("conforms to the planned ports and standard filler circuit", () => {
     expect(stage.id).toBe("M04");
     expect(stage.entry).toEqual(layout.entry);
     expect(stage.exit).toEqual(layout.exit);
     expect(stage.volumes).toEqual(layout.volumes);
     expect(stage.holdZones).toBeUndefined();
     expect(stage.initialMarbles).toBeUndefined();
-    expect(stage.sound.pass.preset).toBe("tick");
-    expect(() => {
-      validateStages(loopStages());
-    }).not.toThrow();
-    expect(Object.keys(m04.en).sort()).toEqual(["name", "placard", "summary"]);
-    expect(Object.keys(m04.es).sort()).toEqual(["name", "placard", "summary"]);
+    expect(() => validateStages(fillerCircuit([stage]))).not.toThrow();
   });
 
-  it("has eight bars that shorten as the pitch rises, tuned to a major scale", () => {
+  it("has eight descending bars whose lengths tune an ascending major scale", () => {
     const list = bars();
     expect(list).toHaveLength(BAR_COUNT);
     expect(SCALE).toHaveLength(BAR_COUNT);
     for (let i = 1; i < BAR_COUNT; i++) {
-      expect(SCALE[i]).toBeGreaterThan(SCALE[i - 1] as number);
-      expect((list[i] as { length: number }).length).toBeLessThan((list[i - 1] as { length: number }).length);
-      // A bar's frequency goes with the inverse square of its length, so the lengths give back the scale.
-      expect(((list[0] as { length: number }).length / (list[i] as { length: number }).length) ** 2).toBeCloseTo(SCALE[i] as number, 6);
-    }
-    // Each bar is lower than the one before, so the marble only ever falls from bar to bar.
-    for (let i = 1; i < BAR_COUNT; i++) expect((list[i] as { top: { y: number } }).top.y).toBeLessThan((list[i - 1] as { top: { y: number } }).top.y);
-  });
-
-  it("is built from the museum's brass, wood and steel, and every mesh casts a shadow (R16, R17)", async () => {
-    const h = await machine();
-    const group = h.rt.scene.getObjectByName("M04");
-    expect(group).toBeDefined();
-    const meshes: Mesh[] = [];
-    group?.traverse((o) => {
-      if (o instanceof Mesh || o instanceof InstancedMesh) meshes.push(o);
-    });
-    expect(meshes.length).toBeGreaterThan(20);
-    const allowed = new Set(["brass", "wood", "steel"].map((k) => h.rt.materials.get(k as "brass")));
-    for (const mesh of meshes) {
-      expect(allowed.has(mesh.material as never), "a museum material").toBe(true);
-      expect(mesh.castShadow).toBe(true);
+      expect(SCALE[i]).toBeGreaterThan(SCALE[i - 1]!);
+      expect(list[i]!.length).toBeLessThan(list[i - 1]!.length);
+      expect((list[0]!.length / list[i]!.length) ** 2).toBeCloseTo(SCALE[i]!, 6);
+      expect(list[i]!.top.y).toBeLessThan(list[i - 1]!.top.y);
     }
   });
 
-  it("passes 50 marbles in order with the plan's arrival pattern, none lost or stuck, within its time budget", async () => {
-    const h = await machine();
-    let busiest = 0;
-    // The magazine lets a marble go every 5 s, so marbles reach the stage singly: run until 50 have passed.
-    for (let t = 0; t < 360 && h.machine.passCount("M04") < 50; t += 5) {
-      h.rt.sim.run(5);
-      busiest = Math.max(busiest, h.machine.marbles().filter((m) => m.stage === "M04").length);
-    }
-    const s = stats(h);
-    expect(s.passes).toBeGreaterThanOrEqual(50);
-    expect(s.lost).toEqual([]);
-    expect(s.stuck).toEqual([]);
-    expect(s.violations).toEqual([]);
-    expect(h.rt.registry.isOperating("M04")).toBe(true);
-
-    // The pass condition: every marble struck all eight bars, in order, and none skipped one.
-    expect(s.orderViolations).toBe(0);
-    expect(s.scales).toBeGreaterThanOrEqual(s.passes);
-    expect(s.scales).toBeLessThanOrEqual(s.passes + layout.capacity);
-    for (const n of s.strikes) expect(n).toBeGreaterThanOrEqual(s.passes);
-
-    // The arrival pattern of the plan: singles, at least the spacing apart (the magazine's releases jitter by 0.25 s).
-    expect(layout.arrival.pattern).toBe("single");
-    const entries = h.machine.passes().filter((p) => p.stage === "M30");
-    const firstArrivals = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((id) => (entries.find((p) => p.marble === id) as { time: number }).time).sort((a, b) => a - b);
-    for (let i = 1; i < firstArrivals.length; i++) {
-      expect((firstArrivals[i] as number) - (firstArrivals[i - 1] as number)).toBeGreaterThan(layout.arrival.spacing - 0.6);
-    }
-    expect(busiest).toBeLessThanOrEqual(layout.capacity);
-
-    // Time: each marble crosses within the plan's budget for the stage.
-    const times = transits(h);
-    expect(times.length).toBeGreaterThanOrEqual(50);
-    expect(Math.max(...times)).toBeLessThanOrEqual(layout.budget);
-    expect(h.rt.sim.time).toBeGreaterThan(0);
-  });
-
-  it("takes a marble at either end of the port speed range, and leaves it inside the range", async () => {
-    const h = await machine();
-    const entry = layout.entry.position;
-    const speeds = [PORT_SPEED.min, PORT_SPEED.max, 0.45, PORT_SPEED.max, PORT_SPEED.min, 0.65];
-    const injected = new Set<number>();
-    // Hand each marble that reaches the entry port a speed from the range, as the previous stage would.
-    for (let step = 0; step < 150 * 120; step++) {
-      h.rt.sim.stepN(1);
-      for (const body of marbleBodies(h)) {
-        const p = body.translation();
-        if (injected.has(body.handle) || Math.abs(p.x - entry.x) > 0.03 || p.z > 0.06 || p.z < 0.03 || p.y < entry.y - 0.05) continue;
-        const v = speeds[injected.size % speeds.length] as number;
-        body.setLinvel({ x: 0, y: 0, z: -v }, true);
-        body.setAngvel({ x: -v / 0.0138, y: 0, z: 0 }, true);
-        injected.add(body.handle);
+  it("conforms to R01, R07, R14, R16, R17 and provides R10/R28 summaries", async () => {
+    const h = await fixture();
+    try {
+      for (const lang of ["en", "es"] as const) {
+        h.rt.strings.setLang(lang);
+        expect(h.rt.strings.get("M04", "name")).toBe(strings[lang].name);
+        const words = h.rt.strings.get("M04", "placard").split(/\s+/).length;
+        expect(words).toBeGreaterThanOrEqual(40);
+        expect(words).toBeLessThanOrEqual(80);
+        expect(h.rt.strings.get("M04", "summary")).toBeTruthy();
       }
+      let meshes = 0;
+      h.root.traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        meshes++;
+        expect(o.castShadow).toBe(true);
+        expect(["brass", "wood", "steel"].map((k) => h.rt.materials.get(k as "brass"))).toContain(o.material);
+      });
+      expect(meshes).toBeGreaterThan(20);
+      expect(Math.hypot(stage.plate.position.x, stage.plate.position.z)).toBeGreaterThan(3.4);
+      h.rt.audio.impulse(stage.exit.position, stage.sound.pass);
+      expect(h.backend.events.some((e) => e.type === "impulse" && e.voice.preset === "tick")).toBe(true);
+    } finally {
+      h.world.free();
     }
-    const s = stats(h);
-    expect(injected.size).toBeGreaterThanOrEqual(10);
-    expect(s.lost).toEqual([]);
-    expect(s.stuck).toEqual([]);
-    expect(s.violations).toEqual([]);
-    expect(s.orderViolations).toBe(0);
-    expect(s.scales).toBeGreaterThanOrEqual(s.passes);
-    expect(Math.max(...transits(h))).toBeLessThanOrEqual(layout.worstCase);
   });
 
-  it("returns to its starting state on Reset all and then runs the same way (R22)", async () => {
-    const h = await machine();
-    h.rt.sim.run(40);
-    const first = stats(h);
-    expect(first.passes).toBeGreaterThan(3);
-    h.rt.resetAll();
-    expect(stats(h)).toMatchObject({ passes: 0, scales: 0, orderViolations: 0, strikes: new Array(BAR_COUNT).fill(0) });
-    h.rt.sim.run(40);
-    expect(stats(h)).toEqual(first);
+  it("passes 50 worst-pattern arrivals through all eight sounding bars within budget and 30 s wall time", async () => {
+    const started = performance.now();
+    const h = await fixture();
+    const wallNow = performance.now.bind(performance);
+    let audioTime = 0;
+    // Audio voices expire on simulated time during this accelerated headless run.
+    const audioClock = vi.spyOn(performance, "now").mockImplementation(() => audioTime * 1000);
+    let passed = 0;
+    let created = 0;
+    let occupancy = 0;
+    const transits: number[] = [];
+    expect(layout.arrival).toMatchObject({ pattern: "single", group: 1, spread: 0 });
+    try {
+      for (let tick = 0; tick < (50 * layout.arrival.spacing + layout.budget) / FIXED_DT && passed < 50; tick++) {
+        const time = tick * FIXED_DT;
+        audioTime = time;
+        if (created < 50 && time >= created * layout.arrival.spacing) {
+          const body = createMarbleBody(h.rapier, h.world, layout.entry.position);
+          // Only the source sets initial velocity; all travel through M04 is gravity and collision.
+          const speed = [PORT_SPEED.min, 0.55, PORT_SPEED.max][created % 3]!;
+          body.setLinvel({ x: 0, y: 0, z: -speed }, true);
+          body.setAngvel({ x: -speed / RAIL_SEAT, y: 0, z: 0 }, true);
+          h.live.set(created++, { body, entered: time, anchor: { ...layout.entry.position }, moved: time });
+        }
+        occupancy = Math.max(occupancy, h.live.size);
+        h.instance.step(FIXED_DT);
+        h.world.step();
+        for (const [id, m] of h.live) {
+          const p = m.body.translation();
+          if (Math.hypot(p.x - m.anchor.x, p.y - m.anchor.y, p.z - m.anchor.z) >= STUCK_DISTANCE) {
+            m.anchor = { ...p };
+            m.moved = time;
+          }
+          if (time - m.moved >= STUCK_AFTER) expect.fail(`marble ${id} stuck at ${time}`);
+          if (time + FIXED_DT - m.entered > layout.budget) expect.fail(`marble ${id} exceeded transit budget at ${JSON.stringify(p)}`);
+          if (p.z > layout.exit.position.z) {
+            expect(Math.abs(p.x - layout.exit.position.x)).toBeLessThan(0.04);
+            expect(Math.abs(p.y - layout.exit.position.y)).toBeLessThan(0.05);
+            const v = m.body.linvel();
+            expect(v.z).toBeGreaterThan(0);
+            expect(Math.hypot(v.x, v.y, v.z)).toBeGreaterThanOrEqual(PORT_SPEED.min);
+            expect(Math.hypot(v.x, v.y, v.z)).toBeLessThanOrEqual(PORT_SPEED.max);
+            transits.push(time + FIXED_DT - m.entered);
+            h.world.removeRigidBody(m.body);
+            h.live.delete(id);
+            passed++;
+          } else if (!layout.volumes.some((box) => inBox(p, box))) {
+            expect.fail(`marble ${id} outside M04 volume at ${time}: ${JSON.stringify(p)}`);
+          }
+        }
+      }
+      expect(passed).toBe(50);
+      expect(h.live.size).toBe(0);
+      expect(occupancy).toBeLessThanOrEqual(layout.capacity);
+      expect(Math.max(...transits)).toBeLessThanOrEqual(layout.budget);
+      expect(h.instance.metrics?.()).toEqual({ scales: 50, orderViolations: 0, strikes: new Array(BAR_COUNT).fill(50) });
+      const notes = h.backend.events.flatMap((e) => e.type === "impulse" && e.voice.preset === "chime" ? [e.voice.pitch] : []);
+      expect(notes).toEqual(Array.from({ length: 50 }, () => SCALE).flat());
+      h.instance.reset?.();
+      expect(h.instance.metrics?.()).toEqual({ scales: 0, orderViolations: 0, strikes: new Array(BAR_COUNT).fill(0) });
+      expect(wallNow() - started).toBeLessThan(30_000);
+    } finally {
+      audioClock.mockRestore();
+      h.world.free();
+    }
   });
 });

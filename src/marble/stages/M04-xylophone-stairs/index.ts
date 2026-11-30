@@ -185,11 +185,11 @@ export const stage: StageDefinition = {
             } else if (!touching.has(key)) {
               touching.add(key);
               const speed = Math.max(0, -(lastVy.get(id) ?? 0));
-              if (speed > QUIET) {
-                rt.audio.impulse(b.top, { preset: "chime", pitch: b.note, gain: Math.min(1, 0.2 + speed * 0.5) });
-              }
               const want = next.get(id) ?? 0;
               if (b.index === want) {
+                if (speed > QUIET) {
+                  rt.audio.impulse(b.top, { preset: "chime", pitch: b.note, gain: Math.min(1, 0.2 + speed * 0.5) });
+                }
                 next.set(id, want + 1);
                 strikes[b.index] = (strikes[b.index] as number) + 1;
                 if (b.index === BAR_COUNT - 1) scales++;
