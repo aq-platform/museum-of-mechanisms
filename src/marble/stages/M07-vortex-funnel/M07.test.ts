@@ -17,6 +17,9 @@ const strings = import.meta.glob("../../../strings/*.ts", { eager: true });
 
 /** The layout's worst case for M07: single marbles two seconds apart. */
 const INTERVAL = layout.arrival.spacing;
+// Upstream slots take progressively longer to reach the port. Release early enough that actual arrivals are no farther
+// apart than the layout's worst case; assert the measured port crossings below rather than assuming pin times are arrivals.
+const RELEASE_INTERVAL = INTERVAL - 0.2;
 /** How far the feeder's rail falls before the entry port, which sets the speed the marbles arrive at (about 0.3-0.65 m/s). */
 const ENTRY_DROPS = [0.02, 0.03, 0.04, 0.15, 0.25] as const;
 /** Time for the eleven marbles of a run to be released and cross the stage. */
@@ -29,6 +32,7 @@ interface Run {
   /** Speeds at M07's exit port and at its entry port (the feeder's exit). */
   readonly exitSpeeds: readonly number[];
   readonly entrySpeeds: readonly number[];
+  readonly entryTimes: readonly number[];
   /** Seconds each marble spent between the entry port and the exit port. */
   readonly transits: readonly number[];
   readonly orbits: readonly number[];
@@ -40,7 +44,8 @@ interface Run {
 async function simulate(drop: number): Promise<Run> {
   const backend = new NullBackend();
   const h = await createHeadlessMachine({
-    stages: rig(INTERVAL, drop),
+    stages: rig(RELEASE_INTERVAL, drop),
+    search: "?seed=42",
     strings: { ...strings, ...fillerStrings(["M09", "M30"]) },
     audioBackend: backend,
   });
@@ -59,6 +64,7 @@ async function simulate(drop: number): Promise<Run> {
     stuck: stats.stuckEvents.length,
     exitSpeeds: crossed.map((p) => p.speed),
     entrySpeeds: passes.filter((p) => p.stage === "M30").map((p) => p.speed),
+    entryTimes: passes.filter((p) => p.stage === "M30").map((p) => p.time),
     transits: crossed.map((p) => p.time - (entered.get(p.marble) ?? Number.NaN)),
     orbits: h.rt.registry.metrics("M07")["orbits"] as readonly number[],
     peak,
@@ -107,9 +113,15 @@ describe("M07 Vortex funnel", () => {
     expect([...materials].sort()).toEqual(["brass", "steel", "wood"]);
   });
 
-  it("passes every marble of 55 sent two seconds apart, at entry speeds from 0.3 to 0.65 m/s, losing and jamming none (M07)", async () => {
+  it("passes 55 marbles arriving at least as frequently as the layout worst case, losing and jamming none (M07)", async () => {
     const all = await runs();
     for (const run of all) {
+      expect(run.entryTimes).toHaveLength(11);
+      for (let i = 1; i < run.entryTimes.length; i++) {
+        const gap = (run.entryTimes[i] as number) - (run.entryTimes[i - 1] as number);
+        expect(gap).toBeGreaterThan(0);
+        expect(gap).toBeLessThanOrEqual(INTERVAL);
+      }
       expect(run.entrySpeeds.every((v) => v >= PORT_SPEED.min && v <= PORT_SPEED.max)).toBe(true);
       expect(run.lost).toEqual([]);
       expect(run.stuck).toBe(0);
@@ -125,18 +137,17 @@ describe("M07 Vortex funnel", () => {
     }
   });
 
-  it("emits every marble inside the port speed range, takes 6 s on average and 7 s at most, and holds at most 4 marbles (layout)", async () => {
+  it("emits every marble inside the port speed range, takes at most its 6 s budget for every marble, and holds at most 4 marbles (layout)", async () => {
     const all = await runs();
     for (const run of all) {
       for (const v of run.exitSpeeds) {
         expect(v).toBeGreaterThanOrEqual(PORT_SPEED.min);
         expect(v).toBeLessThanOrEqual(PORT_SPEED.max);
       }
-      expect(Math.max(...run.transits)).toBeLessThanOrEqual(layout.worstCase);
+      expect(run.transits).toHaveLength(11);
+      for (const transit of run.transits) expect(transit).toBeLessThanOrEqual(layout.budget);
       expect(run.peak).toBeLessThanOrEqual(layout.capacity);
     }
-    const transits = all.flatMap((run) => run.transits);
-    expect(transits.reduce((a, b) => a + b, 0) / transits.length).toBeLessThanOrEqual(layout.budget);
   });
 
   it("sounds a chime at the exit port and a rolling loop that rises while a marble circles (R07)", async () => {

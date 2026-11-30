@@ -15,23 +15,26 @@ export const ENTRY = layout.entry;
 export const EXIT = layout.exit;
 
 /**
- * The funnel's axis, in the middle of the cell. It stands 0.525 m east of the entry rail, about the radius of the rim, so the
+ * The compact funnel's axis. It stands 0.318 m east of the entry rail, about the radius of the rim, so the
  * rail meets the rim almost tangentially.
  */
-export const CENTRE = { x: 2.5, z: 0.64 } as const;
+export const CENTRE = { x: 2.293, z: 0.45 } as const;
 
-/** Radius at which the marble's centre leaves the entry rail and rolls on the wall. */
-export const RIM_RADIUS = 0.527;
+/**
+ * Radius at which the marble's centre leaves the entry rail and rolls on the wall. A compact bowl shortens the outer orbits;
+ * the narrow throat retains the marble for the faster inner orbits, keeping every transit within the six-second budget.
+ */
+export const RIM_RADIUS = 0.32;
 /** Radius of the throat: the wall ends here and a marble that gets this close to the axis falls through. */
-export const THROAT_RADIUS = 0.036;
+export const THROAT_RADIUS = 0.012;
 /** Height of the marble's centre on the wall at the rim and at the throat. */
-export const RIM_HEIGHT = 6.84;
+export const RIM_HEIGHT = 6.88;
 export const THROAT_HEIGHT = 6.34;
 /**
  * Beyond the rim the wall flares out in a shallow lip, so a marble that leaves the entry rail a little wide still lands on the
  * wall and rolls in. The radius of its edge, and its slope (rise over run).
  */
-export const FLARE_RADIUS = 0.62;
+export const FLARE_RADIUS = 0.4;
 const FLARE_SLOPE = 0.15;
 /** Exponent of the wall profile: 1 is a straight cone. */
 const PROFILE_POWER = 0.94;
@@ -115,7 +118,7 @@ const toExit = (() => {
 export const TRAY_AXES = { u: toExit, w: { x: -toExit.z, z: toExit.x } } as const;
 
 /** How far the exit rail's start stands above the exit port (m): the fall that sets the speed at the port. */
-const RAIL_DROP = 0.05;
+const RAIL_DROP = 0.06;
 /** Slope of the tray floor toward the exit port, and across it toward the valley line. */
 const SLOPE_AHEAD = Math.tan((16 * Math.PI) / 180);
 const SLOPE_ACROSS = Math.tan((8 * Math.PI) / 180);

@@ -93,8 +93,8 @@ export const stage: StageDefinition = {
       m.position.set(w.x, (w.top + w.bottom) / 2, w.z);
       m.rotation.y = w.yaw;
     }
-    const base = part(new BoxGeometry(1.4, BASE.thickness, 1.15), wood);
-    base.position.set(CENTRE.x, BASE.top - BASE.thickness / 2, CENTRE.z - 0.05);
+    const base = part(new BoxGeometry(1.6, BASE.thickness, 0.8), wood);
+    base.position.set((ENTRY.position.x + EXIT.position.x) / 2, BASE.top - BASE.thickness / 2, 0.4);
     const post = (x: number, z: number, top: number): void => {
       const height = top - BASE.top;
       const m = part(new CylinderGeometry(0.008, 0.008, height, 10), steel);
