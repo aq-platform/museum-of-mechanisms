@@ -4,6 +4,7 @@ import { Mesh } from "three";
 import { createHeadlessMachine } from "../../harness";
 import { createMarbleBody } from "../../marble-body";
 import { loadRapier } from "../../rapier";
+import { RAIL_SEAT } from "../../rail";
 import { inBox, Tracker } from "../../tracker";
 import { stageLayout } from "../../layout";
 import type { MarbleHandle } from "../../types";
@@ -32,6 +33,9 @@ it("M03 sends 50 fixed-seed, five-second arrivals alternately left/right and rej
     const tracker = new Tracker([{ ...stage, holdZones: [] }], [body.translation()]);
     const speed = [0.3, 0.55, 0.8][i % 3]!;
     body.setLinvel({ x: 0, y: 0, z: speed }, true);
+    // Exercise both sliding injections and rolling arrivals from the upstream
+    // rail, at every entry speed and on both alternating branches.
+    if (Math.floor(i / 3) % 2 === 1) body.setAngvel({ x: speed / RAIL_SEAT, y: 0, z: 0 }, true);
     marbles.push({ id: i, body });
     let passed = false;
     let route: number | undefined;
