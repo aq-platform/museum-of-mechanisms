@@ -198,6 +198,49 @@ No additional item-level failures are asserted without an audit.
 - `npm test -- src/tour/ui.test.ts -t 'Escape hands'` initially failed for that same missing canvas mock; it passed afterward as part of the tour and complete suites.
 - No rendered-browser, GPU performance or full-museum acceptance audit was run. Git metadata is absent; new-file diffs and modified source were reviewed directly.
 
+## Main build/test repair (M15; related R27)
+
+This scoped follow-up validates the M15 filler and shared canvas test setup; it
+does not claim a production stepped lift or the full 30-minute R27 requirement.
+The item statuses and totals above are inherited from the earlier tour report.
+
+- Bootstrap `npm test` could not start before dependencies were installed
+  (`vitest: not found`), and a temporary dependency link initially failed module
+  resolution. `npm ci --cache /tmp/aq-npm-cache` succeeded; the corrected link
+  points to `/tmp/aq-deps/node_modules` during checks.
+- The initial full `npm test` run ended with 799 passing tests and one timeout
+  in the all-filler integration (34.29 seconds against its former 30-second
+  budget). The separate default circuit run also exceeded its former budget.
+- Precomputed fixed filler rail segment geometry and guide bounds outside the
+  120 Hz loop, avoiding distance calculations for segments outside guide range.
+- Added an eleven-marble M14/M15/M16 regression at two-second release spacing,
+  checking both stage pass counts, M15 stuck events and handoff speed violations.
+- The default circuit run reproduced the 30-second timeout. A diagnostic
+  `npm test -- tests/circuit.test.ts --testTimeout=180000 --reporter=default`
+  completed all existing assertions in 169.44 seconds under concurrent CPU load:
+  no lost marbles, stuck events or port violations. This integration test now
+  has a 240-second budget with contention headroom. The all-filler integration
+  gets 60 seconds after measured 28–34 second runs for its 14,400 physics steps;
+  the individual stage-test default remains 30 seconds.
+- `npm test -- tests/filler.test.ts tests/circuit.test.ts --reporter=default`
+  passed all 6 tests in 2 files. The optimized all-filler run took 28.35 seconds
+  (down from the initial full run's 34.29-second timeout); the full circuit took
+  71.71 seconds with every original assertion intact.
+- The historical M15 jam and missing canvas mock did not reproduce in this
+  snapshot. Existing canvas mocks were retained. `npm test --
+  src/systems/systems.test.ts src/systems/marble.test.ts src/tour/ui.test.ts
+  --reporter=default` passed all 13 tests in 3 files.
+- `npm run build -- --outDir /tmp/aq-dist --emptyOutDir` passed TypeScript and
+  Vite again after the final source changes; the bundle-size warning remains.
+  Build output and caches are under `/tmp`; dependencies were moved there and
+  temporarily linked into the workspace for checks.
+- Final `npm test -- --reporter=default`: all 96 files and 800 tests passed
+  (exit 0, 511.15 seconds). The circuit passed in 73.62 seconds with no stuck
+  events, lost marbles or port violations; existing canvas mocks passed too.
+- No existing assertions were removed or weakened. No browser/GPU checks or
+  30-minute production-machine audit were run. Git metadata is absent, so the
+  changed files were reviewed against copies retained under `/tmp`.
+
 Totals: Done: 43, Partial: 69, Not done: 62.
 
 Work is incomplete
