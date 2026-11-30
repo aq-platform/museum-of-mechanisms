@@ -62,6 +62,9 @@ export const stage: StageDefinition = {
     box("sloping drain trough", new Vector3(-0.7, drainFloor(-0.7, -4.06), -4.06).addScaledVector(troughNormal, -0.012),
       new Vector3(0.65, 0.012, 0.23), new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), troughNormal), "wood");
     wall(new Vector3(-1.35, 3.84, -4.155), new Vector3(-0.015, 3.74, -4.155));
+    // Close the trough's left edge below the playfield guide, including flipper rebounds.
+    wall(new Vector3(-1.35, drainFloor(-1.35, -3.9) + 0.05, -3.9),
+      new Vector3(-1.35, drainFloor(-1.35, -4.17) + 0.05, -4.17));
     wall(new Vector3(-0.10, 3.85, -3.86), new Vector3(-0.10, 3.74, -4.095));
     wall(new Vector3(-0.10, 3.74, -4.095), new Vector3(-0.015, 3.74, -4.095));
     root.add(railMesh(feed, rt.materials.get("steel")), railMesh(drain, rt.materials.get("steel")));
@@ -75,7 +78,8 @@ export const stage: StageDefinition = {
       return mesh;
     });
     const flippers = [-1, 1].map((side) => {
-      const pivot = point(side < 0 ? -0.92 : -0.32, -3.91, 0.025);
+      // Sweep through the marble's centre: a raised underside pinches it against the board.
+      const pivot = point(side < 0 ? -0.92 : -0.32, -3.91);
       const mesh = rt.materials.mesh(new BoxGeometry(0.24, 0.028, 0.035), "steel");
       mesh.name = side < 0 ? "left automatic flipper" : "right automatic flipper";
       mesh.position.copy(pivot);

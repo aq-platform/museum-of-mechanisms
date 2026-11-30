@@ -44,12 +44,14 @@ async function harness() {
 
 describe("M24 Pinball field", () => {
   it.each([
-    { z: -4.125, y: 3.72, vx: 0.25, vz: 0.35 },
-    { z: -3.97, y: 3.75, vx: 0.55, vz: -0.1 },
-  ])("keeps an off-centre drain arrival supported at z=$z and guides it onto the exit rail", async ({ z, y, vx, vz }) => {
+    { x: -0.23, z: -4.125, y: 3.72, vx: 0.25, vz: 0.35 },
+    { x: -0.23, z: -3.97, y: 3.75, vx: 0.55, vz: -0.1 },
+    { x: -0.3381443, z: -3.8951018, y: 3.8834765, vx: 0, vz: 0 },
+    { x: -1.28833, z: -4.06315, y: 3.81383, vx: -0.72, vz: -0.69 },
+  ])("keeps an off-centre lower-field arrival supported at z=$z and guides it onto the exit rail", async ({ x, z, y, vx, vz }) => {
     const h = await harness();
     const world = h.freshWorld();
-    const start = { x: -0.23, y, z };
+    const start = { x, y, z };
     const body = createMarbleBody(h.rapier, world, start);
     body.setLinvel({ x: vx, y: 0, z: vz }, true);
     h.marbles.push({ id: 0, body });
