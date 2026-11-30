@@ -83,7 +83,10 @@ export class ExhibitHost {
     if (definition.showpiece !== undefined) {
       this.showpiece = new Showpiece(definition.showpiece, definition.parts, (id) => this.objectsOf(id));
       rt.frames.on(({ dt }) => {
-        this.advanceShowpiece(Math.min(dt, MAX_FRAME_SECONDS));
+        if (rt.mode.state.name !== "tour") this.advanceShowpiece(Math.min(dt, MAX_FRAME_SECONDS));
+      });
+      rt.sim.afterStep.on((dt) => {
+        if (rt.mode.state.name === "tour" && rt.tour.status === "running") this.advanceShowpiece(dt);
       });
     }
 
@@ -116,6 +119,7 @@ export class ExhibitHost {
       sync: () => {
         this.syncView();
       },
+      onTourDwell: () => { this.playExploded(); },
       metrics: () => this.core.model.metrics,
       bounds: this.bounds,
     };
