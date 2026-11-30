@@ -28,10 +28,21 @@ const DT = FIXED_DT;
 /** Marbles that are still on the rails closer than this to the exit port have not left M02. */
 const AFTER_EXIT = 0.3;
 
+// Custom filler ports do not relocate the layout's volumes or hold zones. This test-only magazine lives beside M02,
+// rather than at the real M30 collector on the floor; include its parked marbles as well as the feed rail.
+const FEED_VOLUME: Box3 = {
+  min: { x: LAYOUT.entry.position.x - 0.1, y: FEED.position.y - 0.1, z: -0.1 },
+  max: { x: FEED.position.x + 0.1, y: FEED.position.y + 0.1, z: 0.1 },
+};
+
 const stages = (): StageDefinition[] => [
   stage,
   fillerStage("M03", { entry: LAYOUT.exit, exit: CATCH }),
-  fillerStage("M30", { entry: FEED, exit: LAYOUT.entry }),
+  {
+    ...fillerStage("M30", { entry: FEED, exit: LAYOUT.entry }),
+    volumes: [FEED_VOLUME],
+    holdZones: [FEED_VOLUME],
+  },
 ];
 const stringModules = { ...fillerStrings(["M03", "M30"]), "../strings/M02.ts": strings };
 

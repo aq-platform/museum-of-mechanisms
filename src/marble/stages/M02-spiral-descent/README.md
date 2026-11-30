@@ -46,6 +46,9 @@ parks each marble after it has left M02 and feeds it back 5 s after the previous
 (`arrival.spacing`). It also sets the speed of each marble as it reaches the entry port, cycling through 0.3, 0.55 and 0.8 m/s. It is the only
 thing that moves a marble by hand.
 
+The relocated M30 test feeder declares its own volume and hold zone beside M02 at 11.5 m, including the parking point.
+Overriding a filler's ports does not relocate its layout volumes; the real M30 collector remains at floor level.
+
 The rig runs for 262 simulated seconds with seed 2, observing every 1/120 s physics step. It requires at least 50 passes, each within the
 layout's 8 s budget measured from entry to exit port, at least three full turns on the helix, less than 10 mm deviation from the rail,
 and no lost/stuck marbles or port-speed violations. The downstream catch is used only for parking and is excluded from transit timing.
