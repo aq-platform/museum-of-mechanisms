@@ -65,17 +65,15 @@ test.describe("screenshots", () => {
       const problems = watchConsole(page);
       await load(page, t.query, problems);
       const toggle = page.locator('[data-action="toggle-daynight"]');
-      const hasToggle = (await toggle.count()) > 0;
-      const night = async (): Promise<boolean> => (await toggle.getAttribute("data-night")) === "true";
-      if (hasToggle && (await night())) await toggle.click();
+      await expect(toggle).toHaveAttribute("data-night", /^(true|false)$/);
+      if ((await toggle.getAttribute("data-night")) === "true") await toggle.click();
+      await expect(toggle).toHaveAttribute("data-night", "false");
+      await renderedFrame(page);
       await info.attach(`${t.id}-day`, { body: await page.screenshot(), contentType: "image/png" });
-      if (hasToggle) {
-        await toggle.click();
-        await renderedFrame(page);
-        await info.attach(`${t.id}-night`, { body: await page.screenshot(), contentType: "image/png" });
-      } else {
-        info.annotations.push({ type: "night", description: "no day/night toggle in the app yet; night screenshot skipped" });
-      }
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("data-night", "true");
+      await renderedFrame(page);
+      await info.attach(`${t.id}-night`, { body: await page.screenshot(), contentType: "image/png" });
       expect(problems).toEqual([]);
     });
   }
