@@ -6,25 +6,25 @@ import { addRail, railMesh } from "../../rail";
 import type { StageDefinition, Vec3Like } from "../../types";
 
 const layout = stageLayout("M10");
-const START = new Vector3(2.775, 5.08, 1.875);
-const END = new Vector3(1.75, 6.63, 1.875);
+const START = new Vector3(2.65, 5.03, 1.875);
+const END = new Vector3(2.65, 6.68, 1.875);
 const DIRECTION = END.clone().sub(START).normalize();
 const AXIS = START.clone().add(new Vector3(0, 0, 0.052));
 const ORIENTATION = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.atan2(-DIRECTION.x, DIRECTION.y));
 const PITCH = 0.12;
-const OMEGA = 2 * Math.PI / 0.24;
+const OMEGA = 2 * Math.PI / 0.22;
 const HEIGHT = START.distanceTo(END);
 
 /** A continuous annular flight, with the same triangles used for rendering and contact. */
 function flight(): { vertices: Float32Array; indices: Uint32Array } {
   const vertices: number[] = [];
   const indices: number[] = [];
-  const count = Math.ceil((HEIGHT + 0.18) / PITCH * 24);
+  const count = Math.ceil((HEIGHT + 0.10) / PITCH * 24);
   for (let i = 0; i <= count; i++) {
-    const y = (HEIGHT + 0.18) * i / count - 0.18;
+    const y = (HEIGHT + 0.10) * i / count - 0.10;
     const theta = y / PITCH * 2 * Math.PI;
     for (const offset of [-0.01, 0.01]) {
-      for (const r of [0.012, 0.06]) vertices.push(r * Math.cos(theta), y + offset, r * Math.sin(theta));
+      for (const r of [0.012, 0.09]) vertices.push(r * Math.cos(theta), y + offset, r * Math.sin(theta));
     }
     if (i < count) {
       const j = 4 * i;
@@ -67,11 +67,11 @@ export const stage: StageDefinition = {
       const a = Math.PI / 2 * i / 6;
       inlet.push({ x: 2.775 + 0.15 * Math.cos(a), y: 5.095 - 0.015 * i / 6, z: 1.7 + 0.175 * Math.sin(a) });
     }
-    const outlet: Vec3Like[] = [END, { x: 1.65, y: 6.6, z: 1.875 }, layout.exit.position];
-    const climb = [START, END];
-    for (const path of [inlet, climb, outlet]) ctx.root.add(railMesh(path, ctx.rt.materials.get("steel")));
+    inlet.push({ x: 2.65, y: 5.03, z: 1.875 });
+    const outlet: Vec3Like[] = [{ x: 2.58, y: 6.64, z: 1.875 }, { x: 2.4, y: 6.6, z: 1.875 }, layout.exit.position];
+    for (const path of [inlet, outlet]) ctx.root.add(railMesh(path, ctx.rt.materials.get("steel")));
     const guides: { position: Vector3; rotation: Quaternion; half: Vector3 }[] = [];
-    for (const path of [inlet, climb, outlet]) {
+    for (const path of [inlet, outlet]) {
       for (let i = 0; i + 1 < path.length; i++) {
         const a = new Vector3().copy(path[i] as Vector3);
         const b = new Vector3().copy(path[i + 1] as Vector3);
@@ -83,21 +83,27 @@ export const stage: StageDefinition = {
           position: a.clone().add(b).multiplyScalar(0.5).addScaledVector(side, sign * 0.067).addScaledVector(normal, 0.02),
           rotation, half: new Vector3(0.05, 0.07, a.distanceTo(b) / 2),
         });
-        if (path !== outlet) guides.push({
-          position: a.clone().add(b).multiplyScalar(0.5).addScaledVector(normal, -0.0625),
-          rotation, half: new Vector3(0.12, 0.05, a.distanceTo(b) / 2),
-        });
-        if (path !== outlet) guides.push({
-          position: a.clone().add(b).multiplyScalar(0.5).addScaledVector(normal, 0.04),
-          rotation, half: new Vector3(0.033, 0.004, a.distanceTo(b) / 2),
-        });
       }
     }
-    for (const sign of [-1, 1]) guides.push({
-      position: new Vector3(1.76, 6.65, 1.875 + sign * 0.067),
-      rotation: new Quaternion(), half: new Vector3(0.25, 0.13, 0.05),
+    const box = (x: number, y: number, z: number, hx: number, hy: number, hz: number): void => {
+      guides.push({ position: new Vector3(x, y, z), rotation: new Quaternion(), half: new Vector3(hx, hy, hz) });
+    };
+    // The loading opening is below the right-hand guide. The left guide ends at the discharge rail.
+    box(2.575, 5.725, 1.875, 0.05, 0.775, 0.10);
+    box(2.617, 6.5675, 1.875, 0.008, 0.0675, 0.10);
+    box(2.69, 5.0, 1.875, 0.073, 0.008, 0.04);
+    box(2.725, 5.97, 1.875, 0.05, 0.83, 0.10);
+    box(2.65, 5.875, 1.80, 0.10, 0.925, 0.05);
+    box(2.65, 5.875, 1.95, 0.10, 0.925, 0.05);
+    box(2.14, 6.76, 1.875, 0.64, 0.03, 0.1);
+    box(2.025, 6.6, 1.8, 0.525, 0.2, 0.05);
+    box(2.025, 6.6, 1.95, 0.525, 0.2, 0.05);
+    box(1.95, 6.5765, 1.875, 0.45, 0.01, 0.025);
+    guides.push({
+      position: new Vector3(2.5, 6.598, 1.875),
+      rotation: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.atan(0.225)),
+      half: new Vector3(Math.hypot(0.2, 0.045) / 2, 0.01, 0.025),
     });
-    guides.push({ position: new Vector3(1.7, 6.724, 1.875), rotation: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.25), half: new Vector3(0.25, 0.05, 0.12) });
     for (const g of guides) {
       const mesh = new Mesh(new BoxGeometry(g.half.x * 2, g.half.y * 2, g.half.z * 2), ctx.rt.materials.get("glass"));
       mesh.position.copy(g.position);
@@ -108,31 +114,30 @@ export const stage: StageDefinition = {
     let body: RAPIER.RigidBody;
     let angle = 0;
     let turns = 0;
-    let phase = 0;
 
     return {
       build(world) {
         addRail(ctx.rapier, world, inlet);
         addRail(ctx.rapier, world, outlet);
         body = world.createRigidBody(ctx.rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(AXIS.x, AXIS.y, AXIS.z));
-        world.createCollider(ctx.rapier.ColliderDesc.trimesh(vertices, indices).setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), body);
-        addRail(ctx.rapier, world, climb);
+        world.createCollider(ctx.rapier.ColliderDesc.trimesh(vertices, indices, ctx.rapier.TriMeshFlags.FIX_INTERNAL_EDGES)
+          .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), body);
+        world.createCollider(ctx.rapier.ColliderDesc.cylinder(HEIGHT / 2, 0.012).setTranslation(0, HEIGHT / 2, 0)
+          .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), body);
         body.setRotation(ORIENTATION, true);
+        body.setAdditionalSolverIterations(8);
+        const fixed = world.createRigidBody(ctx.rapier.RigidBodyDesc.fixed());
         for (const g of guides) world.createCollider(ctx.rapier.ColliderDesc.cuboid(g.half.x, g.half.y, g.half.z)
           .setTranslation(g.position.x, g.position.y, g.position.z).setRotation(g.rotation)
-          .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution));
+          .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), fixed);
       },
-      reset() { angle = 0; turns = 0; phase = 0; },
+      reset() { angle = 0; turns = 0; },
       step(dt) {
         const previous = Math.floor(turns);
         turns += OMEGA * dt / (2 * Math.PI);
-        angle = (angle + OMEGA * dt) % (2 * Math.PI);
-        phase += PITCH * OMEGA * dt / (2 * Math.PI);
-        if (phase >= PITCH) {
-          phase -= PITCH;
-          body.setTranslation(new Vector3().copy(body.translation()).addScaledVector(DIRECTION, -PITCH), true);
-        }
-        body.setNextKinematicTranslation(AXIS.clone().addScaledVector(DIRECTION, phase));
+        // A full quaternion cycle is two revolutions; keep the collider and mesh poses identical.
+        angle = (angle + OMEGA * dt) % (4 * Math.PI);
+        body.setNextKinematicRotation(ORIENTATION.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), angle)));
         if (Math.floor(turns) !== previous) ctx.rt.audio.impulse(AXIS, { preset: "tick", pitch: 0.7, gain: 0.12 });
       },
       sync() { screw.quaternion.copy(ORIENTATION).multiply(new Quaternion(0, Math.sin(angle / 2), 0, Math.cos(angle / 2))); },
