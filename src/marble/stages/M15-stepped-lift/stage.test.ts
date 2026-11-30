@@ -1,0 +1,149 @@
+// @vitest-environment happy-dom
+import { Box3, Mesh } from "three";
+import { expect, it } from "vitest";
+import { NullBackend } from "../../../audio/null-backend";
+import { createHeadlessMachine } from "../../harness";
+import { validateStages } from "../../validate";
+import { FIXED_DT } from "../../../core/sim";
+import { loadRapier } from "../../rapier";
+import { createMarbleBody } from "../../marble-body";
+import { stageLayout } from "../../layout";
+import { inBox } from "../../tracker";
+import type { MarbleHandle, StageInstance } from "../../types";
+import * as strings from "../../../strings/M15";
+import * as ui from "../../../strings/ui";
+import { stage } from "./index";
+
+const modules = { "../strings/ui.ts": ui, "../strings/M15.ts": strings };
+
+async function isolated() {
+  const marbles: (MarbleHandle & { entered: number; steps: Set<number> })[] = [];
+  const audio = new NullBackend();
+  let instance!: StageInstance;
+  const rapier = await loadRapier();
+  const h = await createHeadlessMachine({
+    search: "?seed=42",
+    strings: modules,
+    audioBackend: audio,
+    stages: [{ ...stage, create(ctx) {
+      instance = stage.create({ ...ctx, marbles: () => marbles });
+      return instance;
+    } }],
+  });
+  return { ...h, marbles, audio, instance, rapier };
+}
+
+it("walks 50 fixed-seed arrivals up one metre within the pinned budget", async () => {
+  const started = performance.now();
+  const h = await isolated();
+  const { marbles, instance } = h;
+  const world = h.machine.physics;
+  const plan = stageLayout("M15");
+  const arrivals = h.rt.rng.stream("M15-arrivals");
+  let sent = 0;
+  let passed = 0;
+  try {
+    for (let tick = 0; tick < 120 * 110 && passed < 50; tick++) {
+      const time = tick * FIXED_DT;
+      if (sent < 50 && tick % (120 * plan.arrival.spacing) === 0) {
+        const body = createMarbleBody(h.rapier, world, stage.entry.position);
+        const speed = sent < 3 ? [0.3, 0.55, 0.8][sent]! : arrivals.range(0.3, 0.8);
+        body.setLinvel({ x: 0, y: 0, z: -speed }, true);
+        marbles.push({ id: sent++, body, entered: time, steps: new Set() });
+      }
+      h.rt.sim.stepN(1);
+      for (let i = marbles.length - 1; i >= 0; i--) {
+        const m = marbles[i]!;
+        const at = m.body.translation();
+        for (let step = 0; step < 4; step++) {
+          if (at.y > 4.77 + step * 0.26 + 0.1 && at.y < 4.77 + step * 0.26 + 0.2) {
+            expect(Math.abs(at.x - (-2.66 - step * 0.085))).toBeLessThan(0.045);
+            m.steps.add(step);
+          }
+        }
+        if (at.x < stage.exit.position.x) {
+          const v = m.body.linvel();
+          expect(Math.abs(at.z - stage.exit.position.z)).toBeLessThan(0.04);
+          expect(Math.abs(at.y - stage.exit.position.y)).toBeLessThan(0.05);
+          expect(-v.x).toBeGreaterThanOrEqual(0.3);
+          expect(-v.x).toBeLessThanOrEqual(0.8);
+          expect(time - m.entered).toBeLessThanOrEqual(plan.budget);
+          expect(m.steps.size).toBe(4);
+          passed++;
+          world.removeRigidBody(m.body);
+          marbles.splice(i, 1);
+        } else {
+          expect(plan.volumes.some((v) => inBox(at, v)), JSON.stringify({ time, id: m.id, at })).toBe(true);
+          expect(time - m.entered, JSON.stringify({ time, id: m.id, at })).toBeLessThanOrEqual(plan.worstCase);
+        }
+      }
+    }
+    expect(passed).toBe(50);
+    expect(instance.metrics?.()["rise"]).toBeCloseTo(1);
+    expect(performance.now() - started).toBeLessThan(30_000);
+  } finally { world.free(); }
+});
+
+it("conforms to M15 ports, bilingual placards, synthesized motion sound, shadows and materials (R01, R07, R14, R16, R17, R28, R10)", async () => {
+  expect(() => validateStages([stage])).not.toThrow();
+  expect(stage.entry).toEqual(stageLayout("M15").entry);
+  expect(stage.exit).toEqual(stageLayout("M15").exit);
+  expect(stage.volumes).toEqual(stageLayout("M15").volumes);
+  expect(Object.keys(strings.en).sort()).toEqual(Object.keys(strings.es).sort());
+  for (const text of [strings.en, strings.es]) {
+    expect(text.placard.split(/\s+/).length).toBeGreaterThanOrEqual(40);
+    expect(text.placard.split(/\s+/).length).toBeLessThanOrEqual(80);
+    expect(text.summary.length).toBeGreaterThan(0);
+  }
+  const h = await isolated();
+  try {
+    const root = h.rt.scene.getObjectByName("M15")!;
+    root.updateMatrixWorld(true);
+    let meshes = 0;
+    root.traverse((object) => {
+      if (!(object instanceof Mesh)) return;
+      meshes++;
+      expect(object.castShadow).toBe(true);
+      expect([h.rt.materials.get("brass"), h.rt.materials.get("steel")]).toContain(object.material);
+    });
+    expect(meshes).toBeGreaterThan(20);
+    const bounds = new Box3().setFromObject(root);
+    expect(bounds.min.y).toBeGreaterThan(stage.volumes[0]!.min.y);
+    expect(bounds.max.y).toBeLessThan(stage.volumes[0]!.max.y);
+    h.rt.sim.run(0.5);
+    expect(h.audio.events.filter((e) => e.type === "impulse")).toEqual([]);
+    const body = createMarbleBody(h.rapier, h.machine.physics, stage.entry.position);
+    body.setLinvel({ x: 0, y: 0, z: -0.55 }, true);
+    h.marbles.push({ id: 0, body, entered: 0.5, steps: new Set() });
+    h.rt.sim.run(5);
+    expect(h.audio.events.filter((e) => e.type === "impulse").length).toBeGreaterThanOrEqual(4);
+    expect(stage.sound.pass).toEqual({ preset: "clank", pitch: 1.55, gain: 0.45 });
+    h.marbles.length = 0;
+    h.rt.resetAll();
+    expect(h.instance.metrics?.()["activePlates"]).toBe(0);
+  } finally { h.machine.physics.free(); }
+});
+
+it("rebuilds and replays the same physical lift after Reset all", async () => {
+  const h = await isolated();
+  const run = () => {
+    const body = createMarbleBody(h.rapier, h.machine.physics, stage.entry.position);
+    body.setLinvel({ x: 0, y: 0, z: -0.55 }, true);
+    h.marbles.push({ id: 0, body, entered: 0, steps: new Set() });
+    const samples: number[][] = [];
+    for (let i = 0; i < 25; i++) {
+      h.rt.sim.run(0.2);
+      h.instance.sync?.();
+      const at = body.translation();
+      samples.push([at.x, at.y, at.z]);
+    }
+    return samples;
+  };
+  try {
+    const first = run();
+    h.marbles.length = 0;
+    h.rt.resetAll();
+    expect(h.instance.metrics?.()["activePlates"]).toBe(0);
+    expect(run()).toEqual(first);
+  } finally { h.machine.physics.free(); }
+});
