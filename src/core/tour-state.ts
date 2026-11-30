@@ -20,6 +20,8 @@ export interface TourLogEntry {
 export interface TourHost {
   /** Starts the tour at stop `stop` (0-73). */
   startAt(stop: number): void;
+  /** Whether this host implements the requested route stop. */
+  supports?(stop: number): boolean;
 }
 
 /** What `window.__museum.tour` reports. The tour system updates it; the hook reads it. */
@@ -38,7 +40,7 @@ export class TourState {
 
   /** Starts the tour at `stop`. Returns false when no tour is attached. */
   startAt(stop: number): boolean {
-    if (this.host === null) return false;
+    if (this.host === null || this.host.supports?.(stop) === false) return false;
     this.host.startAt(stop);
     return true;
   }
