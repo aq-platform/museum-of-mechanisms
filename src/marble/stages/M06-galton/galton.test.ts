@@ -55,7 +55,8 @@ it("passes 50 seeded arrivals at M06's worst spacing, within budget and without 
       h.world.step();
       for (const marble of [...h.active]) {
         const p = marble.body.translation();
-        marble.tracker.update(time + 1 / 120, [p], [marble.body.linvel()]);
+        // Each tracker starts when its marble is injected, rather than at the global test epoch.
+        marble.tracker.update(time - marble.entered + 1 / 120, [p], [marble.body.linvel()]);
         const evidence = JSON.stringify({ id: marble.id, time: time - marble.entered, p, v: marble.body.linvel(), metrics: h.instance.metrics?.() });
         expect(marble.tracker.lostCount(), evidence).toBe(0);
         expect(marble.tracker.stuckEvents(), evidence).toEqual([]);

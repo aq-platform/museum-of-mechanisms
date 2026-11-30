@@ -8,7 +8,7 @@ import type { StageContext, StageDefinition, Vec3Like } from "../../types";
 
 const layout = stageLayout("M06");
 const UP = new Vector3(0, 1, 0);
-const SLOPE = 0.72;
+const SLOPE = 0.85;
 const NORMAL = new Vector3(-SLOPE, 1, 0).normalize();
 const CENTRE_Z = -0.75;
 const PITCH = 0.07;
@@ -67,7 +67,7 @@ function create(ctx: StageContext) {
   chute(inlet, 0.035).forEach(addSlab);
   // Standard rods at both interfaces share the framework's port cross-section.
   const entryRail = [layout.entry.position, inlet[1]!];
-  const exitRail = [{ x: 1.975, y: 6.9, z: -0.43 }, layout.exit.position];
+  const exitRail = [{ x: 1.975, y: 6.9, z: -0.08 }, layout.exit.position];
   ctx.root.add(railMesh(entryRail, ctx.rt.materials.get("steel")), railMesh(exitRail, ctx.rt.materials.get("steel")));
 
   const boardRotation = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.atan(SLOPE));
@@ -77,9 +77,9 @@ function create(ctx: StageContext) {
   for (const z of [CENTRE_Z - 0.353, CENTRE_Z + 0.353]) {
     addSlab({ position: boardPoint(0.46, z), size: new Vector3(boardLength, 0.04, 0.006), rotation: boardRotation, kind: "brass" });
   }
-  // Ten open-bottom bins: eleven dividers on the final section of the board.
+  // Ten open-bottom bins: dividers end before the hopper narrows, leaving clearance for the outer bins.
   for (let bin = 0; bin <= 10; bin++) {
-    addSlab({ position: boardPoint(0.855, CENTRE_Z + (bin - 5) * PITCH), size: new Vector3(0.13 * Math.sqrt(1 + SLOPE ** 2), 0.04, 0.004), rotation: boardRotation, kind: "brass" });
+    addSlab({ position: boardPoint(0.84, CENTRE_Z + (bin - 5) * PITCH), size: new Vector3(0.10 * Math.sqrt(1 + SLOPE ** 2), 0.04, 0.004), rotation: boardRotation, kind: "brass" });
   }
   const pegRotation = new Quaternion().setFromUnitVectors(UP, NORMAL);
   for (const row of pegs) for (const point of row) {
@@ -89,15 +89,15 @@ function create(ctx: StageContext) {
     mesh.castShadow = true;
     ctx.root.add(mesh);
   }
-  // A transparent tapered hopper joins every open bin to the roller throat.
-  const hopper = [boardPoint(0.92, CENTRE_Z - 0.35), boardPoint(0.92, CENTRE_Z + 0.35),
-    new Vector3(1.9925, 6.9, -0.25), new Vector3(1.9575, 6.9, -0.25)];
+  // The widened hopper mouth clears the bin walls; its floor steps down from the board to avoid a raised lip.
+  const hopper = [boardPoint(0.92, CENTRE_Z - 0.38), boardPoint(0.92, CENTRE_Z + 0.38),
+    new Vector3(1.9925, 6.915, -0.4), new Vector3(1.9575, 6.915, -0.4)];
   const hulls: Float32Array[] = [];
   for (const triangle of [[0, 1, 2], [0, 2, 3]]) for (const cover of [false, true]) {
     const vertices: number[] = [];
     for (const offset of [-0.004, 0.004]) for (const index of triangle) {
       const p = hopper[index]!;
-      vertices.push(p.x, p.y + (cover ? 0.10 : -0.017) + offset, p.z);
+      vertices.push(p.x, p.y + (cover ? 0.10 : -0.022) + offset, p.z);
     }
     const points = new Float32Array(vertices);
     hulls.push(points);
@@ -125,7 +125,8 @@ function create(ctx: StageContext) {
     mesh.castShadow = true;
     ctx.root.add(mesh);
   }
-  chute([{ x: 1.975, y: 6.9, z: -0.25 }, layout.exit.position], 0.035).filter(s => s.kind === "brass").forEach(addSlab);
+  // Leave the settling section open above so descending marbles cannot catch the edge of a low roof.
+  chute([{ x: 1.975, y: 6.9, z: -0.4 }, layout.exit.position], 0.035).filter(s => s.kind !== "glass").forEach(addSlab);
 
   const bars: Mesh[] = [];
   for (let bin = 0; bin < 10; bin++) {
@@ -138,10 +139,11 @@ function create(ctx: StageContext) {
   const histogram = Array<number>(10).fill(0);
   const counted = new Set<number>();
   const rollers: { body?: RAPIER.RigidBody; mesh: Mesh; z: number; top: boolean }[] = [];
+  // A 1 mm preload provides traction. The last roller ends before the shared port plane.
   for (let i = 0; i < 10; i++) for (const top of [false, true]) {
     const mesh = ctx.rt.materials.mesh(new CylinderGeometry(0.03, 0.03, 0.055, 12), "steel");
     mesh.rotation.z = Math.PI / 2;
-    mesh.position.set(1.975, 6.9 + (top ? 1 : -1) * (MARBLE.radius + 0.03), -0.225 + i * 0.025);
+    mesh.position.set(1.975, 6.9 + (top ? 1 : -1) * (MARBLE.radius + 0.029), -0.26 + i * 0.025);
     mesh.castShadow = true;
     ctx.root.add(mesh);
     rollers.push({ mesh, z: mesh.position.z, top });
@@ -173,12 +175,12 @@ function create(ctx: StageContext) {
           .setRotation(pegRotation).setFriction(SURFACE.friction).setRestitution(SURFACE.restitution));
       }
       for (const roller of rollers) {
-        const y = 6.9 + (roller.top ? 1 : -1) * (MARBLE.radius + 0.03);
+        const y = 6.9 + (roller.top ? 1 : -1) * (MARBLE.radius + 0.029);
         const body = world.createRigidBody(ctx.rapier.RigidBodyDesc.kinematicVelocityBased()
           .setTranslation(1.975, y, roller.z).setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)));
         world.createCollider(ctx.rapier.ColliderDesc.cylinder(0.0275, 0.03)
           .setFriction(SURFACE.friction).setRestitution(SURFACE.restitution), body);
-        body.setAngvel({ x: (roller.top ? -1 : 1) * 0.55 / 0.03, y: 0, z: 0 }, true);
+        body.setAngvel({ x: (roller.top ? -1 : 1) * 0.7 / 0.03, y: 0, z: 0 }, true);
         roller.body = body;
       }
     },
