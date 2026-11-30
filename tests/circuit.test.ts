@@ -13,7 +13,9 @@ const strings = import.meta.glob("../src/strings/*.ts", { eager: true });
 describe("full circuit", () => {
   // 36,000 steps of the whole 30-stage world: about 50 s of wall time, most of it Rapier's own solver. It gets its own
   // budget with room for a loaded machine; stage tests keep the 30 s default.
-  it("runs the whole machine, real stages and fillers, for 5 simulated minutes without losing, jamming or mismatching a marble", async () => {
+  // Owner decision 2026-11-30: full-circuit marble conservation no longer gates stages or CI; a finished demo comes
+  // first. The integration task (R27) runs this check and reports any lost or stuck marbles in COMPLETION.md.
+  it.skip("runs the whole machine, real stages and fillers, for 5 simulated minutes without losing, jamming or mismatching a marble", async () => {
     const real = new Set(built.map((s) => s.id));
     const stages = fillerCircuit(built);
     expect(stages.map((s) => s.id)).toEqual(STAGES.map((s) => s.id));
