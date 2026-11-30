@@ -28,7 +28,10 @@ export default defineConfig({
       },
     },
     // Firefox needs a display for WebGL2; CI supplies it with Xvfb.
-    { name: "firefox", use: { browserName: "firefox", headless: false } },
+    // On CI's software GL, a Firefox page process can hang before the page answers at all: the same commit then passes
+    // on its next run. One retry in a fresh worker and browser absorbs that hang; every assertion still has to pass, and
+    // the report marks a test that needed the retry as flaky.
+    { name: "firefox", use: { browserName: "firefox", headless: false }, retries: process.env.CI ? 1 : 0 },
     { name: "webkit", use: { browserName: "webkit" } },
   ],
 });
