@@ -384,7 +384,9 @@ Co-located `*.test.ts` in `src/` and anything in `tests/**/*.test.ts` run under 
 ## Quality, loading screen, resize, screenshot and fps (R15, R18, R19, R24)
 
 * **Quality (`core/quality.ts`).** `rt.quality.set("low" | "medium" | "high")` switches while running. Low turns shadows off:
-  `renderer.shadowMap.enabled` and the light rig's shadow casters (`lights.applyQuality`); medium and high use 1024 and 2048 shadow maps.
+  `renderer.shadowMap.enabled` and the light rig's shadow casters (`lights.applyQuality`); medium and high use 1024 and 2048 shadow maps
+  (`BasicShadowMap`: a depth comparison, never filtered, so Firefox logs no warning; R20). The reflection environment is built by
+  `core/environment.ts`, which clears its cube targets first so that Firefox logs no lazy-initialisation warnings (R20).
   Switching rebuilds materials once; it adds and removes no light. The pixel-ratio cap follows the level (1, 1.5, 2). `antialias` is
   fixed when the renderer is created, so it follows the level at load only. `systems/display.ts` adds a labelled quality `<select>`
   in the `display` UI layer.
