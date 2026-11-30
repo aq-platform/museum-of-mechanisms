@@ -1,4 +1,20 @@
 export const en = {
+  "tour.start": "Guided tour",
+  "tour.pause": "Pause",
+  "tour.resume": "Resume",
+  "tour.previous": "Previous",
+  "tour.next": "Next",
+  "tour.exit": "Free roam (Escape)",
+  "tour.speed1": "1×",
+  "tour.speed2": "2×",
+  "tour.speed4": "4×",
+  "tour.lobby": "Lobby — Museum of Mechanisms",
+  "tour.overview": "The Great Marble Machine — rotunda overview",
+  "tour.follow": "Following a marble — waiting for M01",
+  "tour.finale": "The Great Marble Machine — finale",
+  "tour.closing": "Tour complete — {exhibits}/40 exhibits and {stages}/30 stages operating during this tour",
+  "tour.progress": "Tour progress",
+
   "mode.free": "Free roam",
   "mode.tour": "Guided tour",
   "mode.inspect": "Inspect",
@@ -131,6 +147,22 @@ export const en = {
 } as const satisfies Record<string, string>;
 
 export const es: Record<keyof typeof en, string> = {
+  "tour.start": "Visita guiada",
+  "tour.pause": "Pausar",
+  "tour.resume": "Continuar",
+  "tour.previous": "Anterior",
+  "tour.next": "Siguiente",
+  "tour.exit": "Paseo libre (Escape)",
+  "tour.speed1": "1×",
+  "tour.speed2": "2×",
+  "tour.speed4": "4×",
+  "tour.lobby": "Vestíbulo — Museo de Mecanismos",
+  "tour.overview": "La gran máquina de canicas — vista de la rotonda",
+  "tour.follow": "Siguiendo una canica — esperando M01",
+  "tour.finale": "La gran máquina de canicas — final",
+  "tour.closing": "Visita terminada — {exhibits}/40 exposiciones y {stages}/30 etapas en funcionamiento durante esta visita",
+  "tour.progress": "Progreso de la visita",
+
   "mode.free": "Recorrido libre",
   "mode.tour": "Visita guiada",
   "mode.inspect": "Inspección",

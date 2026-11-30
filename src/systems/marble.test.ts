@@ -1,20 +1,21 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AppContext } from "../core/boot";
 import { createRuntime } from "../core/runtime";
 import type { View } from "../core/view";
 import { system } from "./marble";
 
 describe("marble system", () => {
-  it("attaches the machine, which has no marbles until stages are built", async () => {
+  it("attaches the machine with its built stages, which hold the eleven magazine marbles of M30 until M13 exists", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => new Proxy({}, { get: () => () => ({ width: 10 }) })) as never);
     const rt = createRuntime({ search: "", stringModules: import.meta.glob("../strings/*.ts", { eager: true }), uiRoot: document.createElement("div") });
     const ctx: AppContext = { ...rt, view: {} as View };
     await system.init(ctx);
     expect(system.name).toBe("marble");
-    expect(rt.marble.marbles()).toEqual([]);
+    expect(rt.marble.marbles().map((m) => m.stage)).toEqual(Array(11).fill("M30"));
     expect(rt.marble.lostCount()).toBe(0);
-    // Reset all must not trip over an empty machine.
+    // Reset all rebuilds the world with the marbles back in the magazine.
     rt.resetAll();
-    expect(rt.marble.marbles()).toEqual([]);
+    expect(rt.marble.marbles().map((m) => m.stage)).toEqual(Array(11).fill("M30"));
   });
 });
