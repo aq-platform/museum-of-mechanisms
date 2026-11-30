@@ -1,18 +1,22 @@
-Fix `browser-smoke` readiness waits (R18, R20; spec section 2).
+Retry a hung Firefox screenshot page once on CI (R08, R17, R20; spec section 2).
 
-The production app reaches `window.__museum.ready` after its first complete frame. On a software WebGL runner, initial shader compilation can exceed the smoke test's five-second deadline even when boot succeeds without console errors. Allow up to 120 seconds for that condition and wait for animation frames instead of fixed delays. Keep console warnings, errors and uncaught exceptions as failures.
+Main has been red since 049b0f90 (merge of PR #92). The red checks are `screenshots (firefox, 7/10)` and the `browser-screenshots` aggregate, from merge-group run 46468262560. The push run for the same commit (46473844542) passed all 33 jobs. The first merge-group run of PR #92 (46461903586, 8c4c665a) also passed.
 
-Run the same Chromium app, exhibit, stage, tour and inspection-hook checks on main, pull requests and merge groups. Preserve the full main-only three-browser suite and screenshot artifacts in the separate `browser-screenshots` job.
+Root cause: an intermittent hang in a Firefox page process on the CI runner. It is not a code regression.
 
-The exact required status check name is **`browser-smoke`**, from the `browser-smoke` job's explicit `name` in `.github/workflows/ci.yml` (workflow `ci`). After this change is green on main and the PR, the owner should require `browser-smoke` alongside `build and test`. Branch protection is an owner action; this patch does not change it.
+- In the failing shard, only `M06 day and night` failed. Its readiness wait (`page.waitForFunction(... ready ..., { timeout: 120_000 })`) ran for 603 s, until the 600 s test timeout. It did not stop at its own 120 s deadline, so Playwright got no answer from the page at all. Worker cleanup then took 30 s. The other six tests in the shard (M03–M05, M07–M09) passed every assertion, including the R20 console check.
+- In the passing push run of the same commit, M06 was ready in 11.3 s. The shard passed in 8.5 min.
+- PR #92 changed only `src/marble/stages/M15-stepped-lift/index.ts`, its stage test and `docs/PR_FULL_CIRCUIT.md`. The page's first frame runs no simulation steps (its frame time is 0). After that the fixed-step simulation is deterministic, so an app-side hang would repeat at the same simulated time on every page and every run. It does not.
+- The Firefox WebGL warning fix from task 743dbec8 (`ClearedPMREMGenerator` in `src/core/environment.ts`, `BasicShadowMap` in `src/core/view.ts`) is intact. No Firefox console warning was reported. PR #92 did not regress it.
 
-Validation:
+Change: on CI only (`process.env.CI`), the `firefox` Playwright project gets one retry. A failed test is rerun once in a fresh worker and browser, and every assertion still has to pass. The HTML report marks a test that needed the retry as flaky. Chromium and WebKit keep zero retries, and local runs keep zero retries for all browsers. Worst case for a shard: one 10-minute hang plus the retry, about 20 minutes, within the job's 45-minute limit.
 
-- The original five-second readiness check timed out in all five Chromium boot cases. A diagnostic against the production build reached ready in 49.5 seconds without console errors or warnings.
-- `npm run build` passed (with the existing bundle-size warning).
-- `npm test -- --cache=false`: 741 passed, one failed because `tests/circuit.test.ts` exceeded its existing 30-second limit. `npm test -- tests/circuit.test.ts --maxWorkers=1 --cache=false` reproduced that timeout; the test was left unchanged.
-- `npm test -- src/core/loading-screen.test.ts --maxWorkers=1 --cache=false --reporter=verbose`: four passed.
-- `PLAYWRIGHT_BROWSERS_PATH=/tmp/aq-playwright npx playwright test --project=chromium --grep "loads clean|hook shape"`: all five passed in 5.7 minutes, exit 0. An intermediate run started before the build finished timed out in the first case; this clean run started after the build and diagnostics had exited.
-- Workflow YAML parsing and assertions confirmed identical boot checks for main, PRs and merge groups, retained main screenshot coverage, and the check name above.
+Validation (in a sandbox copy of main 049b0f90 with this change):
 
-GitHub runs on main and the PR must be confirmed before enabling the required check. This sandbox has no Git metadata or remote PR access, so this is a prepared PR body. The full three-browser screenshot suite was not run: browser dependency installation could not finish due to sandbox user/ownership restrictions, and a Firefox diagnostic crashed before opening a page. The existing screenshot day/night selector also does not match the building's toggle button; that separate issue is unchanged.
+- `npm run build`: passed. Vite's existing bundle-size warning remains.
+- `npm test`: 116 files, 891 tests passed.
+- `CI=1 xvfb-run -a npx playwright test --project=firefox --shard=7/10`: 7 passed in 4.6 min. On this Debian sandbox Firefox's content sandbox had to be disabled (`MOZ_DISABLE_CONTENT_SANDBOX=1`), because pages crashed at `newPage` without it.
+- `npx playwright test --list --reporter=json`: firefox retries resolve to 1 with `CI=1` and to 0 without it. Chromium and WebKit resolve to 0 in both cases.
+- Hang reproduction with a throwaway spec (not committed): on its first attempt, the spec blocked the page's main thread on `?stage=M06`. With `CI=1`, that attempt timed out, the retry passed, and the run reported `1 flaky` with exit 0. Without `CI` the same run failed (exit 1).
+
+The Firefox hang itself was not reproduced locally. Shard 7 passed both times it was run, before and after the change. A further 30-second load of M03, M04, M07, M08 and M09 logged no console messages. The CI job log needs admin access, so the evidence is the run's Playwright report artifact. This CI-side cause in Firefox or Mesa is not removed; it is absorbed by the retry.
