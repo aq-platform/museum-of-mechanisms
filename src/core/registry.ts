@@ -14,6 +14,8 @@ export interface Mechanism {
   reset?(): void;
   /** Copies state to the scene graph. Called every frame while in view, less often when off-screen. */
   sync?(): void;
+  /** Optional presentation action when an operating subject starts its tour dwell. */
+  onTourDwell?(): void;
   /** Live numbers named in the exhibit's criterion, in SI units. */
   metrics?(): Metrics;
   /** Stages: how many marbles have passed. */
