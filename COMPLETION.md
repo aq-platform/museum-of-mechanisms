@@ -265,6 +265,38 @@ changes no item statuses.
 - `npm run build` passed and `npm test` passed 891 tests. `CI=1` Firefox shard 7 passed 7/7 locally. A deliberately
   hung first attempt was retried and passed. Without `CI`, the same hang failed.
 
+## Chromium screenshot setup follow-up (R08, R17, R20)
+
+On pinned head `2be64af9`, run `46513019149` confirms one failed Chromium shard, **2/10**; a second failed
+shard could not be identified. Job `142181415494` passed `npm ci` and the app build, then failed
+`npx playwright install --with-deps chromium` after two seconds. Its screenshot tests were skipped and its
+artifact step reported no files. A fresh jobs query found eight other Chromium shards passed and shard
+5/10 was cancelled. Raw job logs return HTTP 403,
+so the installer's underlying error and the task's claimed second failed shard could not be confirmed.
+There are no image baseline comparisons or baseline update commands in this screenshot suite.
+
+The screenshot job now retries browser/dependency installation once after ten seconds to recover from
+transient setup failures; a second failure still fails the job. No application code, stage timing,
+screenshot assertions, test retries or workflow triggers change. PR screenshot jobs remain disabled by the
+existing owner decision. All item statuses remain unchanged.
+
+Validation: `node /tmp/aq-ci-validation/check-install.mjs` parsed the workflow and passed nine injected
+success/failure cases across Chromium, Firefox and WebKit, including propagation of a repeated install
+failure. It also confirmed that all other workflow settings and steps are unchanged.
+
+- `npm run build`: exit 0; the existing bundle-size warning remains. Build output was directed through a
+  temporary `dist` symlink to `/tmp/aq-dist`.
+- `npx playwright test --project=chromium --shard=2/10 --output=/tmp/aq-playwright-results`: exit 0,
+  8 passed in 23 minutes. Browser downloads, extracted Debian libraries, font configuration and reports
+  were kept under `/tmp`. This used `LD_LIBRARY_PATH`, `FONTCONFIG_FILE`, `XDG_CACHE_HOME`,
+  `PLAYWRIGHT_BROWSERS_PATH` and `PLAYWRIGHT_HTML_OUTPUT_DIR` to reference those temporary paths. The first
+  local attempt failed to launch all eight cases because `libglib-2.0.so.0` was absent; supplying the
+  browser libraries under `/tmp` resolved that sandbox prerequisite.
+- The initial `npm test` run overlapped software-rendered Chromium: 918 passed, 1 skipped, and the M02,
+  M13 and M23 circuit tests hit their existing 30-second timeouts (exit 1). No stage timing was changed.
+- After Chromium exited, `npm test`: exit 0, 124 test files passed and 1 skipped; 921 tests passed and
+  1 skipped in 326.55 seconds. All three timeouts disappeared without changes to the tests or their limits.
+
 Totals: Done: 74, Partial: 69, Not done: 31.
 
 Work is incomplete
