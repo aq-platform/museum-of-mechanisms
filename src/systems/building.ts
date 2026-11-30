@@ -37,6 +37,7 @@ export const system: System = {
   init(ctx) {
     const building = buildBuilding(ctx);
     for (const m of building.walkable) m.userData.walkable = true;
+    ctx.daynight.attach(building.lighting);
     addToggle(ctx, building);
     ctx.frames.on(() => {
       building.lighting.update(ctx.camera.position);
