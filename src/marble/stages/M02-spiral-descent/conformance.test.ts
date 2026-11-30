@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { Mesh, MeshStandardMaterial } from "three";
 import { describe, expect, it } from "vitest";
+import { createRuntime } from "../../../core/runtime";
+import { itemRow } from "../../../interface/items";
 import * as strings from "../../../strings/M02";
 import { createHeadlessMachine } from "../../harness";
 import { validateStages } from "../../validate";
@@ -32,6 +34,13 @@ describe("M02 stage conformance (R01, R07, R14, R16, R17)", () => {
     expect(stage.plate.yaw).toBeCloseTo(Math.PI / 2 - LAYOUT.view.yaw);
     expect(stage.sound.pass).toMatchObject({ preset: "chime" });
     expect(stage.sound.pass.gain).toBeGreaterThan(0);
+  });
+
+  it("shows the translated name and summary in the directory and About listing", () => {
+    const rt = createRuntime({ search: "", stringModules: { "../strings/M02.ts": strings }, uiRoot: document.createElement("div") });
+    expect(itemRow(rt, "M02")).toMatchObject({ name: strings.en.name, summary: strings.en.summary });
+    rt.strings.setLang("es");
+    expect(itemRow(rt, "M02")).toMatchObject({ name: strings.es["name"], summary: strings.es["summary"] });
   });
 
   it("casts shadows and uses textured steel and brass for all stage meshes", async () => {

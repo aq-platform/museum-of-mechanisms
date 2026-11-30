@@ -233,11 +233,13 @@ describe("M02 spiral descent: marbles", () => {
   it("reports its marbles and the speed of the fastest", async () => {
     const h = await createHeadlessMachine({ stages: stages(), strings: stringModules });
     let seen = 0;
+    let seenFeed = false;
     for (let t = 0; t < 12; t += DT) {
       let count = 0;
       let fastest = 0;
       h.machine.physics.bodies.forEach((body) => {
-        if (!body.isDynamic() || !inside(body.translation(), LAYOUT.volumes[0] as Box3)) return;
+        if (!body.isDynamic() || !LAYOUT.volumes.some((box) => inside(body.translation(), box))) return;
+        if (inside(body.translation(), LAYOUT.volumes[1] as Box3)) seenFeed = true;
         count++;
         const v = body.linvel();
         fastest = Math.max(fastest, Math.hypot(v.x, v.y, v.z));
@@ -250,5 +252,6 @@ describe("M02 spiral descent: marbles", () => {
       seen = Math.max(seen, fastest);
     }
     expect(seen).toBeGreaterThan(PORT_SPEED.min);
+    expect(seenFeed).toBe(true);
   }, 30000);
 });

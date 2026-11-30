@@ -55,5 +55,9 @@ and no lost/stuck marbles or port-speed violations. The downstream catch is used
 The feed slope is 0.20 m/m, easing from horizontal at the entry. Its two long straight segments reduce contact-joint losses; the helix
 radius remains 0.1 m.
 
+The occupancy and speed metrics include both assigned volumes, so rolling audio also follows marbles on the entry feed.
+The metric test observes arrivals in that feed volume. The conformance tests also check that the directory/About listing
+shows M02's name and summary in both languages.
+
 Covered spec IDs: M02, R01, R07, R10, R14, R16, R17, R28, R30. The framework supplies the number plate, placard and pass counter;
 M02 supplies their bilingual text and its synthesized rolling/pass sounds.

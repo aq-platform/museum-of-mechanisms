@@ -72,12 +72,13 @@ export const stage: StageDefinition = {
     let fastest = 0;
 
     const read = (): void => {
-      const box = LAYOUT.volumes[0]!;
       inside = 0;
       fastest = 0;
       for (const { body } of ctx.marbles()) {
         const p = body.translation();
-        if (p.x < box.min.x || p.x > box.max.x || p.y < box.min.y || p.y > box.max.y || p.z < box.min.z || p.z > box.max.z) continue;
+        if (!LAYOUT.volumes.some((box) =>
+          p.x >= box.min.x && p.x <= box.max.x && p.y >= box.min.y && p.y <= box.max.y && p.z >= box.min.z && p.z <= box.max.z,
+        )) continue;
         const v = body.linvel();
         inside++;
         fastest = Math.max(fastest, Math.hypot(v.x, v.y, v.z));
