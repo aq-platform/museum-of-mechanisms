@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeAll, describe, expect, it } from "vitest";
 import { BoxGeometry, Mesh, MeshStandardMaterial, PointLight } from "three";
+import { EXHIBITS } from "../../src/catalog";
 import { collectExhibits } from "../../src/exhibits/discover";
 import type { ExhibitCore, ExhibitDefinition, ExhibitView, ViewContext } from "../../src/exhibits/types";
 import type { CheckInput } from "./check";
@@ -20,8 +21,8 @@ beforeAll(installFakeCanvas);
 describe("exhibit conformance", () => {
   const definitions = collectExhibits(realExhibits);
 
-  it("finds the exhibit directories", () => {
-    for (const d of definitions) expect(d.id).toMatch(/^E\d\d$/);
+  it("finds all 40 exhibit directories, E01 to E40", () => {
+    expect(definitions.map((d) => d.id)).toEqual(EXHIBITS.map((e) => e.id));
   });
 
   for (const definition of definitions) {

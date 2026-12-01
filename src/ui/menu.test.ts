@@ -270,13 +270,13 @@ describe("the About panel", () => {
     expect(e01).toContain("Anchor escapement and pendulum");
     for (const li of items) {
       const id = li.getAttribute("data-item") ?? "";
-      const expected = rt.strings.has(id, "summary") ? rt.strings.get(id, "summary") : rt.strings.ui(`about.summary.${id}`);
+      const expected = rt.strings.get(id, "summary");
       expect(li.textContent, id).toContain(expected);
     }
     rt.strings.setLang("es");
     for (const li of menu.root.querySelectorAll("li[data-item]")) {
       const id = li.getAttribute("data-item") ?? "";
-      expect(li.textContent).toContain(rt.strings.has(id, "summary") ? rt.strings.get(id, "summary") : rt.strings.ui(`about.summary.${id}`));
+      expect(li.textContent).toContain(rt.strings.get(id, "summary"));
     }
     expect(q(menu, "h2#mm-dialog-title").textContent).toBe("Acerca del museo");
   });

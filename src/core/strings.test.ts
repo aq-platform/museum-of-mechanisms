@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isExhibitId, isStageId } from "../catalog";
-import { LANGS, Strings } from "./strings";
+import { EXHIBITS, isExhibitId, isStageId, STAGES } from "../catalog";
+import { bindDocumentLanguage, LANGS, Strings } from "./strings";
 import type { StringModule } from "./strings";
 
 const real = import.meta.glob(["../strings/*.ts"], { eager: true }) as Record<string, StringModule>;
@@ -78,6 +78,16 @@ describe("strings (R14)", () => {
     expect(s.itemName("E01")).toBe("Áncora");
     expect(s.itemName("E02")).toBe("Verge and foliot");
     expect(s.itemName("M30")).toBe("Collector and return");
+  });
+
+  it("has a strings file for each of the 70 items and the UI, and keeps the page title and lang in the chosen language", () => {
+    expect(Object.keys(real).map(idOf).sort()).toEqual(["ui", ...EXHIBITS.map((e) => e.id), ...STAGES.map((m) => m.id)].sort());
+    const s = new Strings(real);
+    const doc = { title: "", documentElement: { lang: "" } } as unknown as Document;
+    bindDocumentLanguage(doc, s);
+    expect([doc.title, doc.documentElement.lang]).toEqual(["The Museum of Mechanisms", "en"]);
+    s.setLang("es");
+    expect([doc.title, doc.documentElement.lang]).toEqual(["El Museo de los Mecanismos", "es"]);
   });
 
   it("rejects a module without both languages", () => {

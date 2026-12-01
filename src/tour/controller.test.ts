@@ -6,6 +6,8 @@ import { clear, distance } from "./geometry";
 import { Menu } from "../ui/menu";
 import { Passport } from "../ui/passport";
 import { TourUi } from "./ui";
+import { STAGES } from "../catalog";
+import { worstCaseLap } from "../marble/layout";
 
 const stringModules = import.meta.glob("../strings/*.ts", { eager: true });
 
@@ -46,4 +48,23 @@ it("runs the assigned route with dwell, clearance, speed, rotation, honest logs 
 
 it("keeps reduced-motion exhibit shots static and preserves route duration", () => {
   run(42, true);
+}, 120000);
+
+it("still finishes every stop when the marble machine is stalled: one lap of waiting, then 20 s per stage", () => {
+  const rt = createRuntime({ search: "?tour=1&seed=42", uiRoot: document.createElement("div"), stringModules });
+  for (const { id } of STAGES) rt.registry.register({ id, step: () => {} });
+  // One marble parked far from every stage: no arrival ever comes.
+  rt.marble.attach({ marbles: () => [{ id: 0, position: { x: 100, y: 0, z: 100 }, stage: "M11" }], lostCount: () => 0 });
+  new Menu(rt, { passport: new Passport(null) });
+  const tour = new TourController(rt, false);
+  new TourUi(rt, tour);
+  tour.startAt(0);
+  const limit = 1080 + worstCaseLap() + 30 * 20 + 60;
+  while (rt.tour.status === "running" && rt.sim.time < limit) rt.sim.stepN(120);
+  expect(rt.tour.status, `T${rt.tour.currentStop} at ${rt.sim.time}s`).toBe("finished");
+  expect(rt.tour.log.map((l) => l.stop)).toEqual(Array.from({ length: 74 }, (_, i) => i));
+  for (const l of rt.tour.log.filter((entry) => entry.stop >= 42 && entry.stop <= 71)) {
+    expect(l.end - l.start, l.id).toBeGreaterThanOrEqual(5);
+    expect(l.end - l.start, l.id).toBeLessThanOrEqual(20 + 1e-6);
+  }
 }, 120000);

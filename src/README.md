@@ -18,7 +18,7 @@ Coordinates: metres, x east, z south, y up. All physical quantities in code, met
 | `building/` | The museum building and the visitor: collision world, waypoint graph, walking body, generated textures, shell and fixtures, day and night. Pure parts run in Node. |
 | `marble/` | The marble machine framework: stage contract, Rapier world, counting, plates. See `marble/README.md`. |
 | `exhibits/` | The exhibit framework and one directory per exhibit: see `exhibits/README.md`. |
-| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`, `display.ts` adds the quality selector, fps counter and screenshot, `interface.ts` (Inspect, minimap, directory board). Later tickets add the rest. |
+| `systems/` | One module per system: `building.ts` (scene, lights, day/night button), `player.ts` (Free roam input), `marble.ts` builds the machine from `marble/stages/*/index.ts`, `exhibits.ts` builds the exhibits from `exhibits/*/index.ts`, `display.ts` adds the quality selector, fps counter and screenshot, `interface.ts` (Inspect, minimap, directory board), `menu.ts` (menu, passport, About, help) and `tour.ts` (the guided tour). |
 | `interface/` | Inspect camera and controls, the minimap, the directory board and the walk-to helper: see "Inspect, minimap and directory" below. |
 | `ui/` | The menu, passport, About panel and help overlay (DOM, no renderer): see "The menu" below. |
 | `strings/` | `ui.ts` and one file per item. |
@@ -395,8 +395,8 @@ Co-located `*.test.ts` in `src/` and anything in `tests/**/*.test.ts` run under 
   Register any asset work with `ctx.loading.begin(label)` inside `init`.
 * **Resize and density (`core/viewport.ts`).** `view.viewport.size` is `{ width, height, pixelRatio, aspect }` in CSS pixels; `view.viewport.changes`
   emits on window resize, on a change of `devicePixelRatio` (moving between displays) and on a quality change. The ratio is
-  `min(devicePixelRatio, quality cap)`, lowered so the drawing buffer stays within 3840×2160 pixels. Designed for 1280×720 to 3840×2160;
-  UI uses viewport-relative sizes.
+  `min(devicePixelRatio, quality cap)`, lowered so the drawing buffer stays within 3840×2160 pixels. Designed for 1280×720 to 3840×2160.
+  The loading screen and fps counter scale with the viewport; the other DOM panels use fixed CSS pixel sizes.
 * **Screenshot (`P`) and fps (`F`).** `systems/display.ts` binds both reserved keys. `P` draws the scene and saves the canvas as
   `museum-YYYYMMDD-HHMMSS.png` (the UI is not included). `F` shows or hides a counter averaged over 0.5 s of real time (`core/fps.ts`).
   Both keys work with `?record=1`, though the counter is hidden there.

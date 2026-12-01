@@ -42,7 +42,8 @@ async function fixture() {
 }
 
 describe("M08 Zigzag ladder", () => {
-  // TODO: re-enable when full-circuit conservation is fixed; see #93
+  // Owner decision (PR #93): full-circuit conservation is reported in COMPLETION.md, not gated. With the real M07 this
+  // run still loses marble 9 (checked 2026-12-01), so it stays skipped until the circuit conserves marbles.
   it.skip("accepts the real vortex funnel's handoff without backing up or stalling on the entrance rail", async () => {
     // M13's filler seats its marble mid-path and lets it circulate at once; the real M13 holds that marble until the first
     // arrival, so its 12th pass of M08 comes later (about 190 s). That timing belongs to M13's own tests.

@@ -51,6 +51,46 @@ test.describe("load", () => {
   });
 });
 
+/** R20 beyond load: free roam input and the guided tour, with the console watched throughout. */
+test.describe("R20 console", () => {
+  test("free roam stays clean", async ({ page }) => {
+    const problems = watchConsole(page);
+    await load(page, "", problems);
+    const canvas = page.locator("canvas").first();
+    const box = (await canvas.boundingBox())!;
+    const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    for (const key of ["w", "a", "s", "d"]) {
+      await page.keyboard.down(key);
+      await page.waitForTimeout(500);
+      await page.keyboard.up(key);
+    }
+    // Drag to look, then click the floor below the horizon to walk there.
+    await page.mouse.move(centre.x, centre.y);
+    await page.mouse.down();
+    await page.mouse.move(centre.x + 120, centre.y + 20, { steps: 8 });
+    await page.mouse.up();
+    await page.mouse.click(centre.x, box.y + box.height * 0.85);
+    await page.waitForTimeout(2000);
+    await page.locator('[data-action="toggle-daynight"]').click();
+    for (const key of ["f", "?", "Escape"]) await page.keyboard.press(key);
+    await renderedFrame(page);
+    expect(problems).toEqual([]);
+  });
+
+  test("guided tour stays clean while it plays", async ({ page }) => {
+    // The whole tour needs hours of software-GL frames, so this watches five minutes of it at 4×; the complete tour
+    // is checked headless, over the production museum, by tests/tour-full.test.ts.
+    const problems = watchConsole(page);
+    await load(page, "?tour=1&seed=42", problems);
+    await page.evaluate(() => window.__museum!.setTimeScale(4));
+    await page.waitForTimeout(5 * 60 * 1000);
+    const tour = await page.evaluate(() => ({ status: window.__museum!.tour.status, stops: window.__museum!.tour.log.length }));
+    expect(tour.status).toBe("running");
+    expect(tour.stops).toBeGreaterThan(0);
+    expect(problems).toEqual([]);
+  });
+});
+
 /**
  * Day and night screenshots of every exhibit and stage, attached to the report as evidence for R08 and R17.
  * The day/night toggle is the element `[data-action="toggle-daynight"]`; its state is read from `data-night`.

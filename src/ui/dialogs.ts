@@ -27,7 +27,7 @@ function section(doc: Document, heading: string, items: readonly Listed[], row: 
   return [el(doc, "h3", {}, heading), el(doc, "ul", {}, ...items.map((i) => row(i.id)))];
 }
 
-/** The About body: all 70 items with their one-line summaries (R28). Summaries for items without a strings file live in the UI strings. */
+/** The About body: all 70 items with the one-line summaries from their own strings files (R28). */
 export function aboutContent(doc: Document, strings: Strings): Node {
   const row = (id: string): Node =>
     el(
@@ -35,7 +35,7 @@ export function aboutContent(doc: Document, strings: Strings): Node {
       "li",
       { "data-item": id },
       el(doc, "span", { class: "mm-id" }, id),
-      el(doc, "span", {}, el(doc, "strong", {}, strings.itemName(id)), " ", strings.has(id, "summary") ? strings.get(id, "summary") : strings.ui(`about.summary.${id}`)),
+      el(doc, "span", {}, el(doc, "strong", {}, strings.itemName(id)), " ", strings.get(id, "summary")),
     );
   return el(
     doc,
