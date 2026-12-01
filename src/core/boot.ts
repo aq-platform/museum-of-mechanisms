@@ -1,6 +1,7 @@
 import { WebAudioBackend } from "../audio/web-backend";
 import { installHook } from "./hook";
 import { LoadingScreen } from "./loading-screen";
+import { bindDocumentLanguage } from "./strings";
 import { createRuntime } from "./runtime";
 import type { Runtime } from "./runtime";
 import { createView } from "./view";
@@ -54,6 +55,7 @@ export async function boot(modules: BootModules): Promise<AppContext> {
     uiRoot,
     audioBackend: new WebAudioBackend(),
   });
+  bindDocumentLanguage(document, rt.strings);
   // The cover goes up before the canvas exists and comes down only after the first complete frame.
   const loadingScreen = new LoadingScreen(document.body, rt.loading, rt.strings);
   const view = createView(rt, document.body);

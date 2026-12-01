@@ -5,6 +5,9 @@ import type { Runtime } from "../core/runtime";
 import type { TourHost } from "../core/tour-state";
 import { planTour, pose, sampleLeg, transfer, type Leg, type Pose, type Stop } from "./planner";
 
+/** Spec section 5: a marble completes the circuit in at most 5 minutes, so a follow shot that has not closed by then ends. */
+const FOLLOW_LIMIT = 300;
+
 export type TourRuntime = Pick<Runtime, "tour" | "sim" | "mode" | "camera" | "registry" | "marble">;
 
 /** Fixed-step tour playback. Pausing freezes only the tour; the museum simulation keeps running. */
@@ -26,6 +29,12 @@ export class TourController implements TourHost {
   private overviewApproach = false;
   private approachElapsed = 0;
   private transferWait = 0;
+  /**
+   * Set once the tour has waited a whole worst-case lap for a marble that never came: the circuit is starved, so later
+   * stops no longer hold for arrivals. Each stage dwell still waits its 20 s for a marble in frame.
+   */
+  private starved = false;
+  private followStart = 0;
   followStage: string | null = null;
 
   constructor(readonly rt: TourRuntime, readonly reduced: boolean) {
@@ -56,6 +65,7 @@ export class TourController implements TourHost {
     this.stops = planTour(this.currentPose(), this.reduced);
     this.rt.tour.log.length = 0;
     this.operatingStages.clear();
+    this.starved = false;
     this.rt.mode.tour();
     this.select(this.stops.findIndex((s) => s.number === number), number !== 0);
   }
@@ -124,8 +134,9 @@ export class TourController implements TourHost {
         // This paces travel; the stage's five-to-twenty-second framed dwell starts after arrival.
         if (stop.number > 42 && stop.number <= 71 && this.legIndex === this.legs.length - 1 && this.elapsed === 0
           && this.rt.registry.isOperating(stop.subject!) && marbles.length > 0
-          && this.transferWait < worstCaseLap() && !stageEntryNearby(stop.subject!, marbles)) {
+          && !this.starved && !stageEntryNearby(stop.subject!, marbles)) {
           this.transferWait += dt;
+          if (this.transferWait >= worstCaseLap()) this.starved = true;
           this.previousStages = new Map(marbles.map((m) => [m.id, m.stage]));
           return;
         }
@@ -164,10 +175,17 @@ export class TourController implements TourHost {
         this.apply(sampleLeg(approach, this.approachElapsed));
         if (this.approachElapsed >= approach.duration) { this.legIndex++; this.approachElapsed = 0; }
         done = false;
-      } else done = entering !== undefined || marbles.length === 0;
+      } else {
+        this.transferWait += dt;
+        if (this.transferWait >= worstCaseLap()) this.starved = true;
+        done = entering !== undefined || marbles.length === 0 || this.starved;
+      }
     }
     if (stop.number === 72) {
-      if (this.followed === null && entering !== undefined) this.followed = entering.id;
+      if (this.followed === null && entering !== undefined) {
+        this.followed = entering.id;
+        this.followStart = this.elapsed;
+      }
       const marble = marbles.find((m) => m.id === this.followed);
       if (marble !== undefined) {
         if (marble.stage === "M01" && this.followedLastStage === "M30") this.followFinished = true;
@@ -184,7 +202,10 @@ export class TourController implements TourHost {
         rotation.rotateTowards(desired.rotation, Math.PI / 4 * dt);
         this.apply({ position, rotation, fov: desired.fov });
       }
-      done = this.followFinished || (marbles.length === 0 && this.elapsed >= 20);
+      if (this.followed === null && this.elapsed >= worstCaseLap()) this.starved = true;
+      // A follow shot ends when its marble is back at M01, when no marble entered within a lap, or after the longest lap.
+      done = this.followFinished
+        || (this.followed === null ? (marbles.length === 0 || this.starved) && this.elapsed >= 20 : this.elapsed >= this.followStart + FOLLOW_LIMIT);
     } else if (!this.overviewApproach) this.apply(pose(stop.shot(Math.min(1, this.elapsed / stop.dwell))));
     this.previousStages = new Map(marbles.map((m) => [m.id, m.stage]));
     if (done) {

@@ -68,3 +68,13 @@ export class Strings {
     return this.has(id, "name") ? this.get(id, "name") : (catalogName(id) ?? id);
   }
 }
+
+/** Keeps the page title and the document's `lang` attribute in the visitor's language (R14). */
+export function bindDocumentLanguage(doc: Pick<Document, "title" | "documentElement">, strings: Strings): void {
+  const apply = (): void => {
+    doc.documentElement.lang = strings.lang;
+    doc.title = strings.ui("loading.title");
+  };
+  apply();
+  strings.changes.on(apply);
+}
