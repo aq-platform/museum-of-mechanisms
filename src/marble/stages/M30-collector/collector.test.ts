@@ -49,6 +49,29 @@ describe("M30 collector and return", () => {
     } finally { b.world.free(); }
   });
 
+  it("holds a returning marble behind its physical door until its three-minute lap period", async () => {
+    const b = await collectorBench();
+    try {
+      b.run(60);
+      const initial = b.balls[0];
+      const release = initial.tracker.passes().find((event) => event.stage === "M30")!.time;
+      // The bench removes delivered bodies. Reintroduce that identity at the inlet to model an early return.
+      b.add(stage.entry.position, 0.55, false, initial.handle.id);
+      const returned = b.balls.at(-1)!;
+      b.run(20);
+      expect(returned.done).toBe(false);
+      expect(returned.tracker.passCount("M30")).toBe(0);
+      expect(returned.tracker.lostMarbles()).toEqual([]);
+      expect(returned.tracker.stuckEvents()).toEqual([]);
+      b.run(release + 185 - b.time);
+      expect(returned.done).toBe(true);
+      const pass = returned.tracker.passes().find((event) => event.stage === "M30")!;
+      expect(returned.start + pass.time - release).toBeGreaterThanOrEqual(180);
+      expect(returned.start + pass.time - release).toBeLessThanOrEqual(185);
+      expect(returned.tracker.portViolations()).toEqual([]);
+    } finally { b.world.free(); }
+  });
+
   it("conforms to R01, R07, R14, R16 and R17 and resets deterministically (R22)", async () => {
     const backend = new NullBackend();
     const h = await createHeadlessMachine({ stages: fillerCircuit([stage]), strings: modules,

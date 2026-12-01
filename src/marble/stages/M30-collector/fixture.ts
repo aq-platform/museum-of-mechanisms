@@ -30,7 +30,7 @@ export async function collectorBench() {
   // Supply the upstream support that the adjoining M29 rail provides in the complete machine.
   addRail(rapier, world, [{ ...stage.entry.position, x: stage.entry.position.x - 0.2 }, stage.entry.position]);
   instance.build(world);
-  const add = (position: Vec3Like, velocity = 0, initial = false) => {
+  const add = (position: Vec3Like, velocity = 0, initial = false, id = balls.length) => {
     const body = createMarbleBody(rapier, world, position);
     body.setLinvel({ x: velocity, y: 0, z: 0 }, true);
     const tracker = new Tracker(["M29", "M30", "M01"].map((id) => {
@@ -42,7 +42,7 @@ export async function collectorBench() {
         rt.audio.impulse(stage.exit.position, stage.sound.pass);
       }
     });
-    balls.push({ handle: { id: balls.length, body }, tracker, start: time, initial, done: false });
+    balls.push({ handle: { id, body }, tracker, start: time, initial, done: false });
   };
   stage.initialMarbles?.forEach((p) => add(p, 0, true));
   const run = (seconds: number) => {

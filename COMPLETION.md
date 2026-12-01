@@ -1,5 +1,90 @@
 # Completion status
 
+## Current integration audit — R27 (M01–M30, spec section 5)
+
+All 30 production modules are present. `tests/marble-integration.test.ts` uses
+those modules directly, with no fillers, at the fixed 120 Hz step. It checks the
+production ports against the layout and runs two independent 30-minute worlds
+with `?seed=42`, comparing all rigid-body poses and velocities, stage metrics,
+marble states, pass events and statistics at five-minute checkpoints.
+
+The first integrated timing check exposed 160.333 s and 162.842 s laps. M01's
+chain now runs at 0.51 m/s, within its existing 28 s transit budget. M30 senses
+actual departures and keeps a returning marble's carrier door closed until
+180 simulated seconds after its previous departure. Initial magazine releases
+retain their five-second spacing. The marbles still move through contact with
+the mechanism; the implementation does not change marble positions or velocities.
+The M30 bench regression reintroduces a delivered identity at the inlet and
+checks physical retention, subsequent release, conservation and port speed.
+
+The full production circuit remains **incomplete**, despite passing individual
+stage tests. At 1800 simulated seconds with seed 42:
+
+- Nine marbles were lost: **1, 2, 3, 4, 5, 6, 7, 8, 11**. Three remain: IDs 0 and 9 in M11, and ID 10 in M13.
+- The tracker recorded no `stuckEvents`. Its hold-zone exemption allows indefinite
+  waiting, however: all 30 pass counters stopped rising after the 900 s checkpoint
+  and remained unchanged at 1200, 1500 and 1800 s. This is a circuit stall.
+- Eleven complete, ordered laps were measured for six identities. Ten were in the
+  181.350–291.392 s range. One took **322.675 s**, including **171.233 s waiting
+  in M13** for the next arrival. Six identities never completed a lap.
+- Two M27 exit-speed violations occurred: marble 9 at 323.800 s (0.19755 m/s)
+  and marble 11 at 323.925 s (0.16514 m/s), below the 0.3 m/s port minimum.
+- Measured transit overruns remain in **M11, M13, M25, M27 and M30**. Arrival
+  starvation accounts for the long M11/M13 waits. M25 reached 11.308 s against
+  10 s, M27 reached 17.375 s against 5.5 s, and M30's minimum-period pacing
+  required a 23.917 s transit against the existing 15 s allowance. No layout
+  budgets were inflated to hide these overruns. All declared ports match.
+
+The task's PR #93 exception keeps production losses and stalls diagnostic.
+Every completed lap must still respect the 180 s minimum; unstalled laps must
+also be at most 300 s. A completed lap that exceeds a holding mechanism's arrival
+budget (M09, M11, M13 or M26) is reported as stalled, including its actual elapsed
+time and timing violation. The strict timing unit tests separately reject both
+179 s and 301 s, accept 180 s and 300 s, exclude startup and incomplete circuits,
+and verify that a starved 340 s lap remains a violation in the report. This does
+**not** establish 3–5 minute laps for all twelve production marbles or satisfy
+the full no-loss/no-stall R27 specification. `tests/circuit.test.ts` stays skipped.
+
+### Validation of the current integration changes
+
+- `npm run build`: exit 0, including TypeScript checking and the production build.
+  The existing Vite bundle-size warning remains. Dependencies, caches and build
+  output are under `/tmp`; the temporary workspace symlinks used to run the commands
+  were removed after verification.
+- `npm test -- src/marble/stages/M01-chain-lift/chain-lift.test.ts --reporter=default`:
+  final 0.51 m/s run passed both tests, including 50 arrivals within 28 s transit,
+  permitted port speeds, capacity, conservation and no stalls. Earlier 0.45 and
+  0.49 m/s trials failed the unchanged transit-budget assertion and were corrected.
+- `npm test -- src/marble/stages/M01-chain-lift/chain-lift.test.ts src/marble/stages/M30-collector/collector.test.ts --reporter=default`:
+  the initial 0.45 m/s trial exited 1 (one failed, three passed); M01 exceeded
+  its 28 s budget. This was corrected without changing the budget or assertions.
+- `npm test -- src/marble/stages/M30-collector/collector.test.ts --reporter=default`:
+  three tests passed, covering 50 paired returns at both port-speed limits, the
+  returning-identity interlock and deterministic Reset all.
+- `npm test -- tests/marble/audit.test.ts --reporter=default`: five tests passed.
+- The final full-suite run passed `tests/marble-integration.test.ts` (two tests,
+  401.472 s), including both full 1800 s runs, all six replay comparisons and the
+  layout-port checks. The 900 s allowance is local to that integration test;
+  individual stage timeouts are unchanged. CI's overall allowance is 20 minutes.
+- Final `npm test -- --reporter=default --silent=false`: exit 0, **1017 passed,
+  2 skipped; 142 test files passed and 1 skipped**, in **876.56 s**, within CI's
+  1200 s allowance. This includes the two 1800 s production runs and all five
+  timing-audit tests. `tests/circuit.test.ts` remains skipped as required.
+- Earlier `npm test -- --reporter=default --silent=false` exited 1: 1014 passed,
+  2 skipped, and the new timing test rejected the original sub-three-minute laps.
+  The focused `npm test -- tests/marble-integration.test.ts --reporter=default --silent=false`
+  then completed both paced worlds with identical replay but exited 1 on the
+  322.675 s starvation lap (402.06 s wall time). That failure led to the explicit,
+  tested report-only treatment of holding-stage stalls described above; the
+  diagnostic still records the lap as a timing violation.
+- No browser/GPU checks, commit, push or result-client submission was made.
+  Git metadata is absent; source diffs were reviewed against `/aq/main`.
+
+Earlier repair and tour narratives below are historical. The R27 audit added by
+this assignment is the current production-circuit evidence. Table statuses for
+M01–M30, R27 and the presence of E32 have been updated; other rows are inherited
+and have not received a new full-museum audit.
+
 This browser-screenshots repair covers **R08, R17 and R20**. It adds explicit
 day/night state to the lighting button, requires both captures, runs Firefox
 with a display, and shards all three browser suites while retaining the
@@ -18,8 +103,8 @@ here, and the pull request and main results are unverified.
 This update covers the assigned stage and follow tour work, **T42–T72**,
 including the T41 handoff needed to synchronize M01. The earlier exhibit and
 cross-cutting statuses below are retained without a new full-museum audit.
-Tour evidence is headless geometry and the physics harness with test-only
-fillers; production M01–M30 implementations are still absent. Rendered
+Tour evidence at that earlier snapshot was headless geometry and the physics harness with test-only
+fillers; production M01–M30 implementations were absent then. Rendered
 occlusion and GPU performance have not been checked.
 
 | ID | Status | Evidence |
@@ -55,7 +140,7 @@ occlusion and GPU performance have not been checked.
 | E29 | Partial | Existing exhibit implementation; full exhibit criterion not audited by this tour assignment. |
 | E30 | Partial | Existing exhibit implementation; full exhibit criterion not audited by this tour assignment. |
 | E31 | Partial | Existing exhibit implementation; full exhibit criterion not audited by this tour assignment. |
-| E32 | Not done | No exhibit module is present; tour logs this stop as not operating. |
+| E32 | Partial | src/exhibits/E32-walschaerts-valve-gear/index.ts is present; mechanism criterion not re-audited by the R27 assignment. |
 | E33 | Partial | Existing exhibit implementation; full exhibit criterion not audited by this tour assignment. |
 | E34 | Partial | Existing exhibit implementation; full exhibit criterion not audited by this tour assignment. |
 | E35 | Partial | Existing exhibit implementation; full exhibit criterion not audited by this tour assignment. |
@@ -64,36 +149,36 @@ occlusion and GPU performance have not been checked.
 | E38 | Partial | Existing exhibit implementation; full exhibit criterion not audited by this tour assignment. |
 | E39 | Partial | Existing exhibit implementation; full exhibit criterion not audited by this tour assignment. |
 | E40 | Partial | Existing exhibit implementation; full exhibit criterion not audited by this tour assignment. |
-| M01 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M02 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M03 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M04 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M05 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M06 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M07 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M08 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M09 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M10 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M11 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M12 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M13 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M14 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M15 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M16 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M17 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M18 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M19 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M20 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M21 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M22 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M23 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M24 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M25 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M26 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M27 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M28 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M29 | Not done | No production stage module is present; stage implementation is outside this assignment. |
-| M30 | Not done | No production stage module is present; stage implementation is outside this assignment. |
+| M01 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M02 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M03 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M04 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M05 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M06 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M07 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M08 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M09 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M10 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M11 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M12 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M13 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M14 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M15 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M16 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M17 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M18 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M19 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M20 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M21 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M22 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M23 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M24 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M25 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M26 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M27 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M28 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M29 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
+| M30 | Partial | Production module present; integrated circulation is incomplete; see the current R27 audit. |
 | T00 | Done | src/tour/geometry.test.ts and controller.test.ts: framing, clearance, route order, dwell, motion limits, replay; ui.test.ts: controls and captions. |
 | T01 | Done | src/tour/geometry.test.ts and controller.test.ts: framing, clearance, route order, dwell, motion limits, replay; ui.test.ts: controls and captions. |
 | T02 | Done | src/tour/geometry.test.ts and controller.test.ts: framing, clearance, route order, dwell, motion limits, replay; ui.test.ts: controls and captions. |
@@ -194,14 +279,14 @@ occlusion and GPU performance have not been checked.
 | R24 | Partial | Existing shared/exhibit infrastructure; requirement across all 70 items not audited in this assignment. |
 | R25 | Partial | Existing shared/exhibit infrastructure; requirement across all 70 items not audited in this assignment. |
 | R26 | Partial | Existing shared/exhibit infrastructure; requirement across all 70 items not audited in this assignment. |
-| R27 | Partial | Existing shared/exhibit infrastructure; requirement across all 70 items not audited in this assignment. |
+| R27 | Partial | tests/marble-integration.test.ts runs all 30 production stages for 1800 s and checks seed replay; conservation and completed laps remain incomplete (see current audit). |
 | R28 | Partial | Existing shared/exhibit infrastructure; requirement across all 70 items not audited in this assignment. |
 | R29 | Partial | README.md documents tour controls, parameters, scope and structure; broader documentation not audited. |
 | R30 | Partial | Tour adds no assets or unbuilt scene objects; repository-wide completeness not audited. |
 
 For R01–R30, complete compliance across E01–E40 and M01–M30 remains unverified.
-All M01–M30 lack production implementations, so requirements that depend on
-working stages do not hold there. E32 has no implementation in this workspace.
+The earlier snapshot lacked production M01–M30 and E32 implementations. Those
+modules are now present; their full individual criteria have not been re-audited here.
 No additional item-level failures are asserted without an audit.
 
 ## Verification for this assignment
@@ -297,6 +382,6 @@ failure. It also confirmed that all other workflow settings and steps are unchan
 - After Chromium exited, `npm test`: exit 0, 124 test files passed and 1 skipped; 921 tests passed and
   1 skipped in 326.55 seconds. All three timeouts disappeared without changes to the tests or their limits.
 
-Totals: Done: 74, Partial: 69, Not done: 31.
+Totals: Done: 74, Partial: 100, Not done: 0.
 
 Work is incomplete

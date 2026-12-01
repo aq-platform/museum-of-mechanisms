@@ -13,6 +13,8 @@ const inlet = [{ x: 3.4, y: 1.9, z: 1.8 }, { x: 3.405, y: 1.9, z: 1.8 },
   { x: 3.46, y: 1.87, z: 1.8 }, { x: 3.51, y: 1.87, z: 1.8 }];
 const outlet = [{ x: 4, y: 0.3, z: 0.96 }, { x: 4, y: 0.3, z: 0.6 }];
 const speed = 0.6;
+/** A returned marble waits behind its carrier door until its three-minute circuit period has elapsed. */
+const MIN_LAP_SECONDS = 180;
 const carrierParts = [
   { size: [0.076, 0.008, 0.076], at: [0, -0.0165, 0], material: "steel" },
   { size: [0.076, 0.008, 0.076], at: [0, 0.052, 0], material: "glass" },
@@ -82,6 +84,8 @@ export const stage: StageDefinition = {
     root.add(pinMesh);
     let time = 0;
     let nextRelease = 0.5;
+    const departedAt = new Map<number, number>();
+    const departing = new Set<number>();
 
     const change = (c: Carrier, mode: Mode): void => {
       c.mode = mode;
@@ -105,6 +109,8 @@ export const stage: StageDefinition = {
       build(world) {
         time = 0;
         nextRelease = 0.5;
+        departedAt.clear();
+        departing.clear();
         addRail(rapier, world, inlet);
         addRail(rapier, world, outlet);
         pin = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(3.445, 1.88, 1.8));
@@ -129,6 +135,15 @@ export const stage: StageDefinition = {
       step(dt) {
         time += dt;
         const handles = ctx.marbles();
+        for (const { id, body } of handles) {
+          if (!departing.has(id)) continue;
+          const p = body.translation();
+          if (p.z < plan.exit.position.z && Math.abs(p.x - plan.exit.position.x) < 0.04 &&
+            Math.abs(p.y - plan.exit.position.y) < 0.05) {
+            departedAt.set(id, time);
+            departing.delete(id);
+          }
+        }
         for (const c of carriers) {
           if (c.mode === "queued" && c.marble === null && c.arrived < 0) {
             c.marble = handles.find(({ body }) => c.position.distanceTo(new Vector3().copy(body.translation())) < 0.02)?.id ?? null;
@@ -156,8 +171,11 @@ export const stage: StageDefinition = {
         // Keep five-second startup spacing. Once circulating, paired returns can drain at two-second spacing.
         const queued = carriers.filter((c) => c.mode === "queued").sort((a, b) => a.arrived - b.arrived);
         const feedDuration = queued.length ? 0.9 + (bay(carriers.indexOf(queued[0])).z - 0.68) / speed : 0;
-        if (queued.length && time >= 0.5 && time + feedDuration >= nextRelease) {
+        const first = queued[0];
+        const lapReady = first?.marble == null || time >= (departedAt.get(first.marble) ?? -Infinity) + MIN_LAP_SECONDS;
+        if (queued.length && lapReady && time >= 0.5 && time + feedDuration >= nextRelease) {
           change(queued[0], "feeding");
+          if (queued[0].marble !== null) departing.add(queued[0].marble);
           const startup = queued.some((c) => c.arrived < 0);
           nextRelease = time + feedDuration + (startup ? 5 : 2);
         }
