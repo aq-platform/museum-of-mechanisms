@@ -8,7 +8,8 @@ import { addRail, railMesh } from "../../rail";
 import type { StageDefinition, Vec3Like } from "../../types";
 
 const layout = stageLayout("M01");
-const SPEED = 0.65;
+// Keep the lift near its planned transit time to support the three-minute circuit period.
+const SPEED = 0.51;
 const BUCKETS = 20;
 const wheels = [
   { x: 3.66, y: 0.18, radius: 0.14 },
